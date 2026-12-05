@@ -1,4 +1,4 @@
-# MorseWave -- starter
+# Send Dot Message 
 
 Morse code over sound between two laptops, no network. **C + x86-64 assembly (NASM).**
 This is the **starter version**: the structure, the headers, the build and the tests are done;
