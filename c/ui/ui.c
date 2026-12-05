@@ -1,0 +1,72 @@
+/* ui.c -- helpers shared by the screens, and the main menu.   [STARTER]
+ *
+ * SCREEN LAYOUT (rows are 1-based):
+ *   rows 1-4  banner      row 5  subtitle      rows 7.. content      last row  key hints
+ *
+ * Helpers to write (all declared in include/ui.h):
+ *   ui_clear         blank screen, term_invalidate()
+ *   ui_header        draw the banner "MORSEWAVE  Morse code over sound" + subtitle
+ *   ui_line          printf-style text on a row (vsnprintf, then term_put_line)
+ *   ui_footer        key hints on the last row
+ *   ui_wait_key      loop on term_poll_key() with a short wait until a key arrives
+ *   ui_prompt        ask a question on a row, read a line (strip quotes around a
+ *                    dragged-in file path)
+ *   ui_yes_no        'Y'/'N' question with a default
+ *   ui_message       show a message and wait for a key
+ *   ui_wrap          cut text into lines of at most `width` characters
+ *   ui_timestamp_name   "morse_20261205_093000.wav" from the clock (strftime)
+ *   ui_abs_path      full path of a file for display (realpath / _fullpath)
+ *
+ * MAIN MENU:
+ *   [1] Encoder  [2] Decoder  [3] Settings  [4] Morse chart  [5] Exit
+ *   Call mw_audio_init quietly first and mw_audio_terminate before returning.
+ */
+#include "ui.h"
+#include "audio.h"
+#include "settings.h"
+#include <stdarg.h>
+#include <string.h>
+
+void ui_clear(void) { /* TODO */ }
+void ui_header(const char *subtitle) { MW_UNUSED(subtitle); /* TODO */ }
+void ui_line(int row, const char *fmt, ...) { MW_UNUSED(row); MW_UNUSED(fmt); /* TODO */ }
+void ui_footer(const char *hints) { MW_UNUSED(hints); /* TODO */ }
+int  ui_wait_key(void) { return -1; /* TODO */ }
+
+int ui_prompt(int row, const char *prompt, char *buf, size_t cap)
+{
+    MW_UNUSED(row); MW_UNUSED(prompt);
+    if (cap) buf[0] = '\0';
+    return 0;                                          /* TODO */
+}
+
+int ui_yes_no(int row, const char *question, int default_yes)
+{
+    MW_UNUSED(row); MW_UNUSED(question);
+    return default_yes;                                /* TODO */
+}
+
+void ui_message(const char *title, const char *fmt, ...) { MW_UNUSED(title); MW_UNUSED(fmt); /* TODO */ }
+
+void ui_wrap(const char *text, int width, char lines[][128], int max_lines, int *count)
+{
+    MW_UNUSED(text); MW_UNUSED(width); MW_UNUSED(lines); MW_UNUSED(max_lines);
+    *count = 0;                                        /* TODO */
+}
+
+void ui_timestamp_name(const char *prefix, const char *ext, char *out, size_t cap)
+{
+    MW_UNUSED(prefix); MW_UNUSED(ext);
+    if (cap) out[0] = '\0';                            /* TODO */
+}
+
+void ui_abs_path(const char *path, char *out, size_t cap)
+{
+    if (cap) { strncpy(out, path, cap - 1); out[cap - 1] = '\0'; }   /* TODO: full path */
+}
+
+void ui_main(void)
+{
+    /* TODO: the menu loop described above */
+    printf("MorseWave starter: the main menu is not written yet (c/ui/ui.c).\n");
+}
