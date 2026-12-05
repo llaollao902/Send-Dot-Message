@@ -69,6 +69,16 @@ the tests here are the minimum.
 * Routines that call each other inside assembly use internal entry points named `*_i`.
 * `include/asm_interface.h` is the C view of every routine: change a routine there and in the `.asm` together.
 
+## Subsystems
+
+| Member | Subsystem | Features | Files they own | Tests |
+|---|---|---|---|---|
+| **[Member 1]** | Morse Core | Morse code table, iterative and recursive pattern numbers, binary/hexadecimal output, Morse chart screen | `asm/common/morse_table.asm`, `c/common/morse.c`, `c/ui/ui_chart.c` | `test_morse`, number and table parts of `test_asm` |
+| **[Member 2]** | Encoder | Text-to-Morse conversion, beep and silence generation, audio sample synthesis | `asm/encoder/text.asm`, `asm/encoder/timeline.asm`, `asm/encoder/synth.asm`, `c/encoder/encoder.c` | `test_encoder`, string and audio-math parts of `test_asm` |
+| **[Member 3]** | Decoder | Audio beep detection, timing analysis, Morse letter decoding | `asm/decoder/detect.asm`, `c/decoder/decoder.c` | `test_decoder` |
+| **[Member 4]** | Files and Audio | WAV file handling, endianness, microphone and speaker integration (PortAudio), `encode` and `decode` commands | `asm/encoder/wavhdr.asm`, `c/common/wav.c`, `c/audio/audio_output.c`, `c/audio/audio_input.c`, `c/ui/main.c` | WAV parts of `test_asm` and `test_encoder` |
+| **[Member 5]** | UI and Bit Operations | Menus, settings, terminal interface, 64-frame history bits, dot and dash operations, letter handling | `asm/decoder/bits.asm`, `asm/decoder/letters.asm`, `c/ui/terminal.c`, `c/ui/settings.c`, `c/ui/ui.c`, `c/ui/ui_encoder.c`, `c/ui/ui_decoder.c` | Bit and letter parts of `test_asm` |
+
 ## Third-party code
 
 **PortAudio** only (microphone and speaker). Nothing else is bundled.
