@@ -1,0 +1,86 @@
+; =============================================================================
+; wavhdr.asm  --  the WAV header, and little/big endian helpers          [STARTER]
+; =============================================================================
+;
+; SYLLABUS TOPICS:  big and little endian, numbers (LEA arithmetic), arrays
+;
+; A WAV file starts with a 44-byte header; every number is stored LEAST
+; significant byte first (little endian) - exactly how an x86 stores a dword,
+; so a plain MOV writes it correctly.
+;
+;   offset size field
+;      0    4   "RIFF"
+;      4    4   36 + data bytes
+;      8    4   "WAVE"
+;     12    4   "fmt "
+;     16    4   16
+;     20    2   1   (PCM)
+;     22    2   1   (mono)
+;     24    4   sample rate
+;     28    4   bytes per second = rate * 2
+;     32    2   2   (bytes per sample frame)
+;     34    2   16  (bits per sample)
+;     36    4   "data"
+;     40    4   data bytes = nsamples * 2
+;
+; Hint: a NASM character constant such as  mov dword [rdi], 'RIFF'  puts the first
+; letter in the lowest byte - the same order as the file.
+; =============================================================================
+
+%include "mw_abi.inc"
+
+section .text
+
+MW_GLOBAL mw_wav_header
+MW_GLOBAL mw_load_le16
+MW_GLOBAL mw_load_le32
+MW_GLOBAL mw_load_be32
+MW_GLOBAL mw_store_be32
+MW_GLOBAL mw_bswap32
+MW_GLOBAL mw_endian_probe
+
+; size_t mw_wav_header(uint8_t *out, uint32_t nsamples, uint32_t rate)
+;   Write the 44 bytes above to out.  Returns 44.
+mw_wav_header:
+    MW_ENTER
+    xor     eax, eax                    ; TODO
+    MW_LEAVE
+
+; uint32_t mw_load_le16(const uint8_t *p)   p[0] is the LOW byte, p[1] the high byte
+mw_load_le16:
+    MW_ENTER
+    xor     eax, eax                    ; TODO
+    MW_LEAVE
+
+; uint32_t mw_load_le32(const uint8_t *p)   p[0] lowest ... p[3] highest
+mw_load_le32:
+    MW_ENTER
+    xor     eax, eax                    ; TODO
+    MW_LEAVE
+
+; uint32_t mw_load_be32(const uint8_t *p)   p[0] HIGHEST ... p[3] lowest   (BSWAP)
+mw_load_be32:
+    MW_ENTER
+    xor     eax, eax                    ; TODO
+    MW_LEAVE
+
+; void mw_store_be32(uint8_t *p, uint32_t v)   write the highest byte first (BSWAP)
+mw_store_be32:
+    MW_ENTER
+    MW_LEAVE                            ; TODO
+
+; uint32_t mw_bswap32(uint32_t v)   0x11223344 -> 0x44332211
+mw_bswap32:
+    MW_ENTER
+    xor     eax, eax                    ; TODO
+    MW_LEAVE
+
+; uint32_t mw_endian_probe(void)
+;   Store the dword 0x01020304 in memory (e.g. on the stack), read back its FIRST
+;   byte, return it.  Little endian gives 4, big endian would give 1.
+;   (No arguments: no MW_ENTER needed.)
+mw_endian_probe:
+    xor     eax, eax                    ; TODO
+    ret
+
+MW_NOEXEC_STACK
