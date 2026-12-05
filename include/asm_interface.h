@@ -73,7 +73,7 @@ uint32_t mw_endian_probe(void);
 
 /* ======== asm/common/morse_table.asm ===================================== */
 /* The Morse table lives in assembly data.  Lookups initialise it on first use;
- * call mw_morse_init() once at start-up if threads will use it (see tests). */
+ * call mw_morse_init() once at start-up if threads will use it. */
 int         mw_morse_init(void);                   /* returns the entry count   */
 int         mw_morse_count(void);
 /* Record `index`: byte 0 = character, bytes 1..9 = NUL-padded pattern. NULL if out of range. */
