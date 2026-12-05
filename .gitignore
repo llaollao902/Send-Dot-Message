@@ -1,0 +1,5 @@
+build/
+morsewave
+morsewave.exe
+morse_*.wav
+morse_*.txt

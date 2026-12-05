@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# ./run            build if needed, then start MorseWave
+# ./run check      build and run the tests  (same as: make check)
+# ./run <args>     pass arguments to the program, e.g.  ./run encode --text "SOS" -o sos.wav
+cd "$(dirname "$0")" || exit 1
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1; EXE=morsewave.exe ;; *) WIN=0; EXE=morsewave ;; esac
+
+if [ "$1" = "check" ]; then exec make check; fi
+make --no-print-directory -q "$EXE" 2>/dev/null || make --no-print-directory || exit 1
+
+# The MSYS2 window (mintty) is not a real Windows console; winpty provides one for the menu.
+if [ "$WIN" = 1 ] && [ $# -eq 0 ] && [ -z "$WT_SESSION" ] && command -v winpty >/dev/null; then
+    exec winpty "./$EXE"
+fi
+exec "./$EXE" "$@"
