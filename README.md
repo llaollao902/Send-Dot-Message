@@ -1,4 +1,5 @@
 # Send Dot Message 
+[![CI-workflow-check](https://github.com/llaollao902/Send-Dot-Message/actions/workflows/ci.yml/badge.svg)](https://github.com/llaollao902/Send-Dot-Message/actions/workflows/ci.yml)
 
 Morse code over sound between two laptops, no network. **C + x86-64 assembly (NASM).**
 This is the **starter version**: the structure, the headers, the build and the tests are done;
