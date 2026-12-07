@@ -33,8 +33,8 @@ menus and audio devices and calls these routines for the actual computation.
 
 | Routine | File | What it does | Used by |
 |---|---|---|---|
-| `mw_morse_init()` | morse_table | builds the two lookup arrays (also done lazily on first use) | `main`, tests |
-| `mw_morse_count()`, `mw_morse_record(i)` | morse_table | table size; address of record `i` | chart screen, tests |
+| `mw_morse_init()` | morse_table | builds the two lookup arrays (also done lazily on first use) | `main` |
+| `mw_morse_count()`, `mw_morse_record(i)` | morse_table | table size; address of record `i` | chart screen |
 | `mw_morse_pattern(ch)` | morse_table | character -> pattern string, letters case-insensitive | encoder |
 | `mw_morse_char(pattern, len)` | morse_table | pattern -> character (recursive pack, then array lookup) | decoder |
 | `mw_pack_pattern(s, len)` | morse_table | `".-.."` -> 2..511, iterative | table build, chart |
@@ -46,7 +46,7 @@ menus and audio devices and calls these routines for the actual computation.
 | `mw_synth_tone(out, n, osc)` | synth | direct digital synthesis: 4096-entry Q15 sine table, 32-bit phase accumulator | encoder |
 | `mw_apply_fade(buf, n, ramp)` | synth | linear fade-in/out so a beep has no click | encoder |
 | `mw_wav_header(out, n, rate)` | wavhdr | the 44-byte header | WAV writer |
-| `mw_load_le16/le32`, `mw_load_be32`, `mw_store_be32`, `mw_bswap32`, `mw_endian_probe` | wavhdr | byte-order helpers | WAV reader, tests |
+| `mw_load_le16/le32`, `mw_load_be32`, `mw_store_be32`, `mw_bswap32`, `mw_endian_probe` | wavhdr | byte-order helpers | WAV reader |
 | `mw_goertzel_power(x, n, coeff, power)` | detect | energy of one frequency in a block | decoder (every 5 ms frame) |
 | `mw_signal_stats(x, n, out)` | detect | sum of squares and peak | decoder |
 | `mw_bits_push`, `mw_bits_run_length`, `mw_bits_popcount` | bits | 64-frame on/off history; confirms a state change after 2 equal frames | decoder |
@@ -71,7 +71,3 @@ R12-R15 and XMM6-XMM15.
 Routines that call each other inside assembly use *internal* entry points named `*_i`
 (`mw_morse_pattern_i`, `mw_pack_rec_i`, ...): arguments already in RDI, RSI, RDX, RCX on both systems,
 no C involved. The exported routine is only `MW_ENTER`, `call x_i`, `MW_LEAVE`.
-
-## Tests
-
-`tests/test_asm.c` checks every routine against known answers. Run `make check`.

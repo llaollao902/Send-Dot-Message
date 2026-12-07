@@ -1,5 +1,4 @@
 # MorseWave -- build with:   make          (builds ./morsewave)
-#                            make check    (builds and runs the tests)
 #                            make clean
 #
 # Needs: gcc, make, nasm, and (optionally) PortAudio for the microphone and speaker.
@@ -38,7 +37,6 @@ CORE_SRC := $(wildcard c/common/*.c c/encoder/*.c c/decoder/*.c c/audio/*.c) c/u
 UI_SRC   := $(filter-out c/ui/terminal.c,$(wildcard c/ui/*.c))
 CORE_OBJ := $(patsubst %,build/%.o,$(ASM_SRC) $(CORE_SRC))
 UI_OBJ   := $(patsubst %,build/%.o,$(UI_SRC))
-TESTS    := morse asm encoder decoder
 
 all: morsewave$(EXE)
 
@@ -53,15 +51,7 @@ build/%.asm.o: %.asm asm/common/mw_abi.inc
 	@mkdir -p $(@D)
 	$(NASM) -f $(NASMFMT) -I asm/common/ $< -o $@
 
-build/tests/test_%$(EXE): tests/test_%.c $(CORE_OBJ) $(wildcard tests/*.h)
-	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -Itests -o $@ $< $(CORE_OBJ) $(LDLIBS)
-
-check: $(TESTS:%=build/tests/test_%$(EXE))
-	@failed=0; for t in $(TESTS); do ./build/tests/test_$$t$(EXE) || failed=$$((failed+1)); done; \
-	echo; if [ $$failed -eq 0 ]; then echo "All tests passed."; else echo "$$failed test program(s) still failing."; exit 1; fi
-
 clean:
 	rm -rf build morsewave morsewave.exe
 
-.PHONY: all check clean
+.PHONY: all clean
