@@ -3,3 +3,6 @@ morsewave
 morsewave.exe
 morse_*.wav
 morse_*.txt
+*.o
+*.obj
+*.exe
