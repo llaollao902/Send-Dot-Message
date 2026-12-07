@@ -1,13 +1,16 @@
 name: CI
 
-on: [push]
+# CI checks both push and pull requests
+on: [push, pull_request]
 
 jobs:
     check:
         runs-on: ubuntu-latest
         steps:
           - uses: actions/checkout@v7
-          - name: Install the 32-bit toolchain
-            run: sudo apt-get update && sudo apt-get install -y build-essential gcc-multilib nasm
+          - name: Install build dependencies
+            run: |
+              sudo apt-get update
+              sudo apt-get install -y build-essential nasm portaudio19-dev pkg-config
           - name: Build and check
             run: make check
