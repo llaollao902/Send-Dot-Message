@@ -23,9 +23,6 @@
 ;     36    4   "data"
 ;     40    4   data bytes = nsamples * 2
 ;
-; Hint: a NASM character constant such as  mov dword [rdi], 'RIFF'  puts the first
-; letter in the lowest byte - the same order as the file.
-; =============================================================================
 
 %include "mw_abi.inc"
 
@@ -43,7 +40,27 @@ MW_GLOBAL mw_endian_probe
 ;   Write the 44 bytes above to out.  Returns 44.
 mw_wav_header:
     MW_ENTER
-    xor     eax, eax                    ; TODO
+    mov     eax, esi                    ; eax = nsamples
+    shl     eax, 1                      ; multiply it by 2 = data bytes
+    lea     ecx, [eax + 36]             ; ecx = 36 + data bytes
+
+    mov     dword[rdi + 0], 'RIFF'
+    mov     dword[rdi + 4], ecx         ; 36 + data bytes
+    mov     dword[rdi + 8], 'WAVE'
+    mov     dword[rdi + 12], 'fmt '
+    mov     dword[rdi + 16], 16
+    mov     word[rdi + 20], 1
+    mov     word[rdi + 22], 1
+    mov     dword[rdi + 24], edx        ; SampleRate = rate
+    shl     edx, 1                      ; multiply it by 2 = ByteRate
+    mov     dword[rdi + 28], edx
+    mov     word[rdi + 32], 2
+    mov     word[rdi + 34], 16
+    mov     dword[rdi + 36], 'data'
+    mov     dword[rdi + 40], eax        ; Subchunk
+
+    mov     eax, 44
+    
     MW_LEAVE
 
 ; uint32_t mw_load_le16(const uint8_t *p)   p[0] is the LOW byte, p[1] the high byte
