@@ -5,7 +5,7 @@
 ; SYLLABUS TOPICS:  number systems, arrays, strings, indirect addressing,
 ;                   bit operations (BSR, BT), the stack, recursion
 ;
-; WHAT THIS FILE DOES (when finished)
+; WHAT THIS FILE DOES
 ;   * holds the Morse table as DATA: an array of fixed-size records
 ;   * builds two lookup arrays from it:   by_char[256]  char    -> pattern address
 ;                                         by_code[512]  number  -> char
@@ -20,30 +20,26 @@
 ; TABLE RECORD (10 bytes):  1 byte character, then the pattern, NUL-padded to 9 bytes
 ;       'A', ".-", 0,0,0,0,0,0,0
 ;
-; HOW TO WORK
-;   1. Complete the table (54 entries: A-Z, 0-9, and  . , ? ' ! / ( ) & : ; = + - _ " $ @).
-;      A NASM macro keeps it readable:   ENTRY 'A', ".-"
-;   2. mw_pack_pattern (a loop), then mw_unpack_pattern, then the formatters.
-;   3. mw_morse_init fills by_char / by_code; the lookups call it on first use.
-;   4. mw_pack_pattern_rec: same result as mw_pack_pattern, but RECURSIVE
-;      (hint: handle the last symbol AFTER the recursive call on the rest returns).
-;
-; Calling convention: see mw_abi.inc.  Suggested design: write the real work in
-; internal routines named *_i (arguments already in RDI, RSI, RDX, RCX) and make
-; each exported routine a thin shell:  MW_ENTER / call x_i / MW_LEAVE.
+; The table contains 54 entries: A-Z, 0-9, and 18 punctuation marks.
+; Lookups initialize the indexes on first use. Reverse lookup uses the
+; recursive packer, which appends each final symbol as the calls return.
+; See mw_abi.inc for the C entry points and internal calling convention.
 ; =============================================================================
 
 %include "mw_abi.inc"
 
 REC_SIZE equ 10
-MAX_ELEMENTS equ 8
+%define MAX_ELEMENTS 8
 MAX_CODE equ (1 << (MAX_ELEMENTS + 1)) - 1
 
 %macro ENTRY 2
-    db %1
-%%pattern:
-    db %2
-    times REC_SIZE - 1 - ($ - %%pattern) db 0
+    %strlen %%length %2
+    %if %%length < 1 || %%length > MAX_ELEMENTS
+        %error "Morse ENTRY pattern must contain 1 to 8 symbols"
+    %else
+        db %1, %2
+        times REC_SIZE - 1 - %%length db 0
+    %endif
 %endmacro
 
 MW_RODATA

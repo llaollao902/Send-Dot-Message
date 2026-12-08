@@ -21,8 +21,8 @@
 ;   * preserves   : RBX RBP R12-R15  (routines that need more registers push them)
 ;                   XMM6-XMM15  (never touched)
 ;   * return value: integer in RAX (EAX), nothing in XMM0
-;   * stack       : routines never call other functions and never need the
-;                   Windows shadow space; the direction flag is never changed.
+;   * stack       : internal calls keep RSP 16-byte aligned before CALL and
+;                   use no Windows shadow space. The direction flag stays clear.
 ;
 ; =============================================================================
 
@@ -85,10 +85,14 @@ default rel
 ; the arguments ALREADY in RDI, RSI, RDX, RCX (the state after MW_ENTER) on both
 ; operating systems, return in RAX, may clobber RAX RCX RDX RSI RDI R8-R11, and
 ; preserve RBX RBP R12-R15.  They never call C, so no Windows shadow space is
-; needed.  The exported (C-callable) routine is a thin shell:
+; needed. An exported (C-callable) wrapper aligns the stack before the call.
+; MW_ENTER pushes two registers on Windows and none on System V, so either
+; path needs another eight bytes when the wrapper saves nothing else:
 ;
 ;       mw_xxx:   MW_ENTER
+;                 sub rsp, 8
 ;                 call  mw_xxx_i
+;                 add rsp, 8
 ;                 MW_LEAVE
 ;
 ; Offsets inside the structures shared with C (see include/asm_interface.h)
