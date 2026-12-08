@@ -18,7 +18,10 @@
 
 void term_init(void) { /* TODO */ }
 void term_shutdown(void) { /* TODO: undo everything term_init did */ }
-int  term_is_interactive(void) { return 0; }          /* TODO: isatty(0) && isatty(1) */
+int  term_is_interactive(void) { 
+    // is input and output a terminal? 
+    return MW_ISATTY(0) && MW_ISATTY(1);
+ }          
 void term_get_size(int *cols, int *rows) { *cols = 80; *rows = 24; }   /* TODO */
 int  term_poll_key(void) { return -1; }               /* TODO: -1 if no key is waiting */
 void term_wait_ms(unsigned ms) { MW_UNUSED(ms); }     /* TODO: wait for a key or the time */
