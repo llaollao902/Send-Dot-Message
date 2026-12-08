@@ -32,6 +32,21 @@ static DWORD g_old_out_mode;
 #else
 static struct termios g_old_tio;            /* the terminal settings to give back */  
 
+// raw = 1: keys arrive at once and are not echoed
+// raw = 0: normal typing
+
+static void set_raw(int raw)
+{
+    struct termios t = g_old_tio;
+    if (raw) {
+        t.c_lflag &= (tcflag_t)~(ICANON | ECHO);
+        t.c_cc[VMIN] = 0;                   /* read() does not wait ...        */
+        t.c_cc[VTIME] = 0;                  /* ... it returns 0 if no key      */
+    }
+    tcsetattr(0, TCSANOW, &t);
+}
+#endif
+
 void term_init(void) { 
     
 }
