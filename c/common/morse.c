@@ -1,4 +1,4 @@
-/* morse.c -- thin C layer over the assembly Morse module.   [STARTER]
+/* morse.c -- thin C layer over the assembly Morse module.
  *
  * The table and the lookups (mw_morse_pattern, mw_morse_char) are assembly
  * (asm/common/morse_table.asm); the text -> notation conversion is assembly too
@@ -6,34 +6,36 @@
 #include "morse.h"
 #include <string.h>
 
-/* TODO: return 1 for ' ', '\n', '\r', '\t' and for any character that
- * mw_morse_pattern() knows, else 0. */
 int mw_morse_supported(int ch)
 {
-    MW_UNUSED(ch);
-    return 0;
+    return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'
+        || mw_morse_pattern(ch) != NULL;
 }
 
-/* TODO: call mw_morse_encode_asm() for the notation.  Then, if `bad` is not NULL,
- * collect up to 12 DIFFERENT printable characters (33..126) of `text` that have
- * no pattern into `bad` (NUL-terminated, at most badcap-1 characters).
- * Return what mw_morse_encode_asm returned. */
 size_t mw_morse_encode(const char *text, char *out, size_t cap,
                        size_t *skipped, char *bad, size_t badcap)
 {
-    MW_UNUSED(text); MW_UNUSED(out); MW_UNUSED(cap);
-    MW_UNUSED(skipped); MW_UNUSED(bad); MW_UNUSED(badcap);
-    return 0;
+    size_t written = mw_morse_encode_asm(text, out, cap, skipped);
+    if (!bad || badcap == 0) return written;
+
+    /* Keep up to 12 distinct printable unsupported characters in input order. */
+    size_t count = 0;
+    size_t limit = badcap - 1 < 12 ? badcap - 1 : 12;
+    bad[0] = '\0';
+    for (const unsigned char *p = (const unsigned char *)text; count < limit && *p; ++p) {
+        if (*p >= 33 && *p <= 126 && !mw_morse_pattern(*p) && !strchr(bad, *p)) {
+            bad[count++] = (char)*p;
+            bad[count] = '\0';
+        }
+    }
+    return written;
 }
 
-/* TODO: wrapper over mw_morse_count() */
-int mw_morse_table_size(void) { return 0; }
+int mw_morse_table_size(void) { return mw_morse_count(); }
 
-/* TODO: wrapper over mw_morse_record(): record[0] is the character,
- * record+1 is the pattern string. */
 void mw_morse_table_entry(int index, int *ch, const char **pattern)
 {
-    MW_UNUSED(index);
-    *ch = 0;
-    *pattern = "";
+    const char *record = mw_morse_record((size_t)index);
+    *ch = record ? (unsigned char)record[0] : 0;
+    *pattern = record ? record + 1 : "";
 }
