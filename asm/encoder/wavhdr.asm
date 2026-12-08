@@ -40,6 +40,7 @@ MW_GLOBAL mw_endian_probe
 ;   Write the 44 bytes above to out.  Returns 44.
 mw_wav_header:
     MW_ENTER
+
     mov     eax, esi                    ; eax = nsamples
     shl     eax, 1                      ; multiply it by 2 = data bytes
     lea     ecx, [eax + 36]             ; ecx = 36 + data bytes
@@ -66,30 +67,45 @@ mw_wav_header:
 ; uint32_t mw_load_le16(const uint8_t *p)   p[0] is the LOW byte, p[1] the high byte
 mw_load_le16:
     MW_ENTER
-    xor     eax, eax                    ; TODO
+
+    movzx   eax, word[rdi]              ; 16-bit little endian
+
     MW_LEAVE
 
 ; uint32_t mw_load_le32(const uint8_t *p)   p[0] lowest ... p[3] highest
 mw_load_le32:
     MW_ENTER
-    xor     eax, eax                    ; TODO
+
+    mov     eax, [rdi]                  ; 32-bit little endian
+
     MW_LEAVE
 
 ; uint32_t mw_load_be32(const uint8_t *p)   p[0] HIGHEST ... p[3] lowest   (BSWAP)
 mw_load_be32:
     MW_ENTER
-    xor     eax, eax                    ; TODO
+
+    mov     eax, [rdi]                  ; load 4 bytes
+    bswap   eax                         ; convert big endian
+
     MW_LEAVE
 
 ; void mw_store_be32(uint8_t *p, uint32_t v)   write the highest byte first (BSWAP)
 mw_store_be32:
     MW_ENTER
-    MW_LEAVE                            ; TODO
+
+    mov     eax, esi                    ; v
+    bswap   eax                         ; reverse byte order
+    mov     [rdi], eax                  ; v to p
+
+    MW_LEAVE
 
 ; uint32_t mw_bswap32(uint32_t v)   0x11223344 -> 0x44332211
 mw_bswap32:
     MW_ENTER
-    xor     eax, eax                    ; TODO
+
+    mov     eax, edi                    ; v
+    bswap   eax                         ; reverse byte order
+
     MW_LEAVE
 
 ; uint32_t mw_endian_probe(void)
@@ -97,7 +113,11 @@ mw_bswap32:
 ;   byte, return it.  Little endian gives 4, big endian would give 1.
 ;   (No arguments: no MW_ENTER needed.)
 mw_endian_probe:
-    xor     eax, eax                    ; TODO
+    
+    sub     rsp, 8                      ; scratch space on stack
+    mov     dword[rsp], 0x01020304      ; 04 03 02 01
+    movzx   eax, byte[rsp]              ; read lowest byte (4)
+    add     rsp, 8                      ; clean up stack
     ret
 
 MW_NOEXEC_STACK
