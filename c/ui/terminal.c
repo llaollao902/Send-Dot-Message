@@ -47,8 +47,27 @@ static void set_raw(int raw)
 }
 #endif
 
-void term_init(void) { 
-    
+void term_init(void) {
+    // if the terminal is already active or not interactive, do nothing 
+    if (g_active || !term_is_interactive()) return;
+
+// Windows: enable ANSI escape codes
+#ifdef _WIN32
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    GetConsoleMode(out, &g_old_out_mode);
+    SetConsoleMode(out, g_old_out_mode | 0x0004);   // ENABLE_VIRTUAL_TERMINAL_PROCESSING 
+
+// Linux: save the current terminal settings and set raw mode
+#else
+    tcgetattr(0, &g_old_tio);
+    set_raw(1);
+#endif
+
+    atexit(term_shutdown);                  // restored when the program ends normally 
+    signal(SIGINT, on_ctrl_c);              // and on Ctrl+C
+    g_active = 1;
+    fputs("\x1b[?1049h\x1b[?25l\x1b[2J", stdout);   // separate screen, hidden cursor, clear
+    fflush(stdout);
 }
 void term_shutdown(void) { /* TODO: undo everything term_init did */ }
 
