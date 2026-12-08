@@ -51,7 +51,7 @@ void term_init(void) {
     // if the terminal is already active or not interactive, do nothing 
     if (g_active || !term_is_interactive()) return;
 
-// Windows: enable ANSI escape codes
+// Windows: enable ANSI escape codes 
 #ifdef _WIN32
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     GetConsoleMode(out, &g_old_out_mode);
@@ -69,7 +69,15 @@ void term_init(void) {
     fputs("\x1b[?1049h\x1b[?25l\x1b[2J", stdout);   // separate screen, hidden cursor, clear
     fflush(stdout);
 }
-void term_shutdown(void) { /* TODO: undo everything term_init did */ }
+void term_shutdown(void) { 
+    // if the terminal is not active, do nothing
+    if (!g_active) return;
+
+    // restore the terminal settings and show the cursor
+    g_active = 0;
+    fputs("\x1b[?25h\x1b[?1049l", stdout);          // cursor back, old screen back 
+    fflush(stdout);
+ }
 
 int  term_is_interactive(void) { 
     // is input and output a terminal? 
