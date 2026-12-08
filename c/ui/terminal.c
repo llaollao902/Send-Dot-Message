@@ -1,23 +1,42 @@
-/* terminal.c -- ANSI screen control and keyboard polling.   [STARTER]
+/* terminal.c -- simple ANSI screen control and keyboard polling.
  *
- * Everything the screens need from the terminal (see include/terminal.h):
- *   * alternate screen on/off:   "\x1b[?1049h" / "\x1b[?1049l", hide cursor "\x1b[?25l"
- *   * move cursor / clear:       "\x1b[%d;1H", "\x1b[2K"
- *   * non-blocking single keys:
- *       Linux:   termios (turn off ICANON and ECHO, VMIN = 0, VTIME = 0), read()
- *       Windows: enable ANSI with SetConsoleMode(ENABLE_VIRTUAL_TERMINAL_PROCESSING),
- *                _kbhit() / _getch()   (from <conio.h>)
- *   * a cache of the text of each screen line so only changed lines are rewritten
- *     (the screen does not flicker)
+ * The screen is a list of numbered text lines.  term_put_line() moves the cursor
+ * to a line and writes the text there (ESC[K clears what is left of the old line),
+ * so a screen is just "put these lines at these rows".
  *
- * You can start with plain printf/getchar and improve later; the screens only use
- * the functions declared in terminal.h.
+ *   Linux:   keys are read with termios (no Enter needed, no echo).
+ *   Windows: keys are read with _kbhit()/_getch(); ANSI colours are switched on.
  */
+#define _POSIX_C_SOURCE 200809L
 #include "terminal.h"
+#include <stdlib.h>
 #include <string.h>
+#include <signal.h>
 
-void term_init(void) { /* TODO */ }
+#ifdef _WIN32
+#  include <windows.h>
+#  include <conio.h>
+#  include <io.h>
+#  define MW_ISATTY(fd) _isatty(fd)
+#else
+#  include <unistd.h>
+#  include <termios.h>
+#  include <sys/ioctl.h>
+#  define MW_ISATTY(fd) isatty(fd)
+#endif
+
+static int g_active;                        /* 1 between term_init() and term_shutdown() */
+
+#ifdef _WIN32
+static DWORD g_old_out_mode;
+#else
+static struct termios g_old_tio;            /* the terminal settings to give back */  
+
+void term_init(void) { 
+    
+}
 void term_shutdown(void) { /* TODO: undo everything term_init did */ }
+
 int  term_is_interactive(void) { 
     // is input and output a terminal? 
     return MW_ISATTY(0) && MW_ISATTY(1);
