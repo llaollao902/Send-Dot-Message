@@ -5,14 +5,6 @@
 #include "morsewave.h"
 #include "terminal.h"
 
-#define C_RESET  "\x1b[0m"
-#define C_BOLD   "\x1b[1m"
-#define C_DIM    "\x1b[2m"
-#define C_RED    "\x1b[31m"
-#define C_GREEN  "\x1b[32m"
-#define C_YELLOW "\x1b[33m"
-#define C_CYAN   "\x1b[36m"
-#define C_INV    "\x1b[7m"
 
 void ui_clear(void);                                   /* blank screen, forget what was drawn */
 void ui_header(const char *subtitle);                  /* banner on rows 1-4, subtitle on row 5 */
