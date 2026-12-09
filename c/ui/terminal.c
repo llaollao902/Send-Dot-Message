@@ -35,13 +35,12 @@ static struct termios g_old_tio;            /* the terminal settings to give bac
 // raw = 1: keys arrive at once and are not echoed
 // raw = 0: normal typing
 
-static void set_raw(int raw)
-{
+static void set_raw(int raw) {
     struct termios t = g_old_tio;
     if (raw) {
         t.c_lflag &= (tcflag_t)~(ICANON | ECHO);
-        t.c_cc[VMIN] = 0;                   /* read() does not wait ...        */
-        t.c_cc[VTIME] = 0;                  /* ... it returns 0 if no key      */
+        t.c_cc[VMIN] = 0;                   // read() does not wait         
+        t.c_cc[VTIME] = 0;                  // it returns 0 if no key      
     }
     tcsetattr(0, TCSANOW, &t);
 }
@@ -131,14 +130,12 @@ int  term_poll_key(void) {
 // wait for a key or the time
 void term_wait_ms(unsigned ms) { mw_sleep_ms(ms); }     
 
-void term_put_line(int row, const char *text)
-{
+void term_put_line(int row, const char *text) {
     if (row < 1 || row > MW_MAX_SCREEN_ROWS) return;
     printf("\x1b[%d;1H%s\x1b[K", row, text);        // go to the row, write, clear the rest
 }
 
-void term_clear_below(int first_row)
-{
+void term_clear_below(int first_row) {
     // get the number of columns and rows of the terminal
     int cols, rows;
     term_get_size(&cols, &rows);
@@ -155,8 +152,7 @@ void term_invalidate(void) { fputs("\x1b[2J", stdout); }    // clear the whole s
 // flush the output buffer to the terminal
 void term_flush(void) { fflush(stdout); }
 
-int term_read_line(int row, const char *prompt, char *buf, size_t cap)
-{   
+int term_read_line(int row, const char *prompt, char *buf, size_t cap) {   
     // initialize the buffer to an empty string
     buf[0] = '\0';
     if (!g_active) return fgets(buf, (int)cap, stdin) != NULL;      // not a terminal: plain input
@@ -179,8 +175,15 @@ int term_read_line(int row, const char *prompt, char *buf, size_t cap)
     return ok;            // return whether the read was successful
 }
 
-void term_progress_bar(char *dst, size_t cap, double fraction, int width)
-{
-    MW_UNUSED(fraction); MW_UNUSED(width);
-    if (cap) dst[0] = '\0';                           // TODO: "[#####-----]" */
+// "[#####.....]": '#' for the filled part, '.' for the rest 
+void term_progress_bar(char *dst, size_t cap, double fraction, int width) {
+    if (fraction < 0) fraction = 0;
+    if (fraction > 1) fraction = 1;
+    int filled = (int)(fraction * width + 0.5);
+    size_t o = 0;
+    if (cap < (size_t)width + 3) { if (cap) dst[0] = '\0'; return; }
+    dst[o++] = '[';
+    for (int i = 0; i < width; i++) dst[o++] = i < filled ? '#' : '.';
+    dst[o++] = ']';
+    dst[o] = '\0';
 }
