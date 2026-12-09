@@ -16,8 +16,9 @@ int mw_morse_supported(int ch);
 
 /* Converts text to Morse notation: letters separated by one space, words by " / ".
  *   "SOS HI" -> "... --- ... / .... .."
- * Characters with no Morse code are skipped; *skipped (optional) counts them and
- * `bad` (optional, `badcap` bytes) receives up to a few of them as a string.
+ * *skipped (optional) counts unsupported characters encountered before encoding
+ * stops. `bad` (optional, `badcap` bytes) receives up to 12 distinct printable
+ * characters from that count as a NUL-terminated string if there is room.
  * Returns the number of characters of notation written (never more than cap-1). */
 size_t mw_morse_encode(const char *text, char *notation, size_t cap,
                        size_t *skipped, char *bad, size_t badcap);

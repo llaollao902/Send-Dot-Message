@@ -27,19 +27,16 @@
 
 section .text
 
-MW_GLOBAL mw_synth_tone
-MW_GLOBAL mw_apply_fade
-
 ; size_t mw_synth_tone(int16_t *out, size_t n, mw_osc_t *o)
-;   RDI = out   RSI = n   RDX = o      returns n
-mw_synth_tone:
+;   After MW_ENTER: [ebp+8] = out, [ebp+12] = n, [ebp+16] = o. Returns n.
+MW_FUNCTION mw_synth_tone
     MW_ENTER
-    mov     rax, rsi                    ; TODO (this line already returns n)
+    mov     eax, [ebp + 12]                    ; TODO (this line already returns n)
     MW_LEAVE
 
 ; void mw_apply_fade(int16_t *buf, size_t n, size_t ramp)
-;   RDI = buf   RSI = n   RDX = ramp
-mw_apply_fade:
+;   After MW_ENTER: [ebp+8] = buf, [ebp+12] = n, [ebp+16] = ramp.
+MW_FUNCTION mw_apply_fade
     MW_ENTER
     MW_LEAVE                            ; TODO
 

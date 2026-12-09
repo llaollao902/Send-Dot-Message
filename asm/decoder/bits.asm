@@ -1,5 +1,5 @@
 ; =============================================================================
-; bits.asm  --  a 64-frame history kept in one 64-bit register          [STARTER]
+; bits.asm  --  a 64-frame history kept in two 32-bit halves            [STARTER]
 ; =============================================================================
 ;
 ; The decoder remembers one bit per 5 ms frame ("was a beep heard?") for the last
@@ -8,45 +8,44 @@
 ; SYLLABUS TOPICS:  shift operations, boolean bitwise operations, bit manipulation
 ;
 ; mw_bits_push(history, bit)
-;     return (history << 1) | (bit & 1)                       SHL, AND, OR
+;     return (history << 1) | (bit & 1)                       SHLD, SHL, AND, OR
+;     Shift the high half using SHLD before shifting the low half with SHL.
 ;
 ; mw_bits_run_length(history)
 ;     how many of the newest frames are equal (1..64):
 ;         mask = -(history & 1)        all ones if the newest bit is 1, else 0   NEG
 ;         x    = history ^ mask        bits equal to the newest bit become 0     XOR
 ;         x == 0 -> 64, else the index of the lowest 1 bit of x                  BSF
+;     Test the low half first. If only the high half has a 1, add 32 to its index.
 ;
 ; mw_bits_popcount(v)
-;     number of 1 bits without a loop (parallel counting):
-;         v = v - ((v >> 1) & 0x5555555555555555)
-;         v = (v & 0x3333333333333333) + ((v >> 2) & 0x3333333333333333)
-;         v = (v + (v >> 4)) & 0x0F0F0F0F0F0F0F0F
-;         return (v * 0x0101010101010101) >> 56
-;     (64-bit constants must be loaded into a register with MOV first.)
+;     Use parallel counting on each 32-bit half, then add their counts:
+;         h = h - ((h >> 1) & 0x55555555)
+;         h = (h & 0x33333333) + ((h >> 2) & 0x33333333)
+;         h = (h + (h >> 4)) & 0x0F0F0F0F
+;         count = (uint32_t)(h * 0x01010101) >> 24
 ; =============================================================================
 
 %include "mw_abi.inc"
 
 section .text
 
-MW_GLOBAL mw_bits_push
-MW_GLOBAL mw_bits_run_length
-MW_GLOBAL mw_bits_popcount
-
-; uint64_t mw_bits_push(uint64_t history, uint32_t bit)     RDI = history, ESI = bit
-mw_bits_push:
+; uint64_t mw_bits_push(uint64_t history, uint32_t bit)
+;   After MW_ENTER: [ebp+8] = history low, [ebp+12] = high, [ebp+16] = bit.
+MW_FUNCTION mw_bits_push
     MW_ENTER
-    mov     rax, rdi                    ; TODO
+    mov     eax, [ebp + 8]              ; TODO (returns the input history)
+    mov     edx, [ebp + 12]
     MW_LEAVE
 
-; uint32_t mw_bits_run_length(uint64_t history)             RDI = history
-mw_bits_run_length:
+; uint32_t mw_bits_run_length(uint64_t history)
+MW_FUNCTION mw_bits_run_length
     MW_ENTER
     xor     eax, eax                    ; TODO
     MW_LEAVE
 
-; uint32_t mw_bits_popcount(uint64_t v)                     RDI = v
-mw_bits_popcount:
+; uint32_t mw_bits_popcount(uint64_t v)
+MW_FUNCTION mw_bits_popcount
     MW_ENTER
     xor     eax, eax                    ; TODO
     MW_LEAVE

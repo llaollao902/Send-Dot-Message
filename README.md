@@ -1,17 +1,27 @@
 # Send Dot Message 
 [![CI-workflow-check](https://github.com/llaollao902/Send-Dot-Message/actions/workflows/ci.yml/badge.svg)](https://github.com/llaollao902/Send-Dot-Message/actions/workflows/ci.yml)
 
-Morse code over sound between two laptops, no network. **C + x86-64 assembly (NASM).**
+Morse code over sound between two laptops, no network. **C + 32-bit x86 assembly (NASM).**
 The **starter version** includes the project structure, headers, and build setup.
 The **stubs** include comments that explain what to implement.
 
     ./run           builds if needed and starts the program (same as: make, then ./morsewave)
     make            builds ./morsewave   (works now; the stubs do nothing yet)
+    make check      builds and runs a startup smoke test
     make clean
 
-You need `gcc`, `make`, `nasm`; PortAudio is optional until the audio step.
-Windows: MSYS2 **MINGW64** shell, `pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm make mingw-w64-x86_64-portaudio mingw-w64-x86_64-pkgconf winpty`
-(project path without spaces). Linux: `sudo apt install build-essential nasm portaudio19-dev pkg-config`.
+- **Linux (Debian/Ubuntu on x86-64)** — Install the 32-bit GCC libraries with
+  `sudo apt install build-essential gcc-multilib nasm pkg-config`. Run `make` to build `morsewave`.
+- **Windows** — In the MSYS2 **MINGW32** shell, install the tools with
+  `pacman -S --needed mingw-w64-i686-gcc nasm make`. Run `make` to build `morsewave.exe`.
+- **Cross-build Windows from Linux** — With the i686 MinGW compiler installed, run
+  `make CC=i686-w64-mingw32-gcc`. The Linux and Windows executables can coexist in the checkout.
+
+PortAudio is optional. Microphone and speaker support requires the 32-bit PortAudio development
+library and its pkg-config metadata. In MSYS2 MINGW32, install
+`mingw-w64-i686-portaudio` and `mingw-w64-i686-pkgconf`. On Linux, set `PKG_CONFIG_LIBDIR`
+to the 32-bit pkg-config directories if necessary. Run `make clean` before rebuilding after
+changing the audio dependencies.
 
 ## What the finished program does
 
@@ -61,11 +71,13 @@ Run `./morsewave` to try the menu and use two laptops to try the microphone and 
 
 ## Rules of the assembly
 
-* Read `asm/common/mw_abi.inc` first. One source supports Linux (System V) and Windows (Microsoft x64):
-  start every exported routine with `MW_ENTER` and end it with `MW_LEAVE`; the arguments are then in
-  `RDI, RSI, RDX, RCX` on both.
-* A routine may clobber `RAX RCX RDX RSI RDI R8-R11 XMM0-XMM5`; it must preserve `RBX RBP R12-R15 XMM6-XMM15`.
-* Routines that call each other inside assembly use internal entry points named `*_i`.
+* Read `asm/common/mw_abi.inc` first. Both Linux and MinGW Windows use 32-bit `cdecl`.
+  Use `MW_FUNCTION` for exported routines. With `MW_ENTER`, the first argument is at `[ebp+8]`.
+  Pair the frame setup with `MW_LEAVE`.
+* A routine may clobber `EAX ECX EDX` and must preserve `EBX EBP ESI EDI`. Return 64-bit
+  results in `EDX:EAX`.
+* Cross-module assembly calls use the same stack convention. Use `MW_SYMBOL(name)` for
+  references to exported routines.
 * `include/asm_interface.h` is the C view of every routine: change a routine there and in the `.asm` together.
 
 ## Subsystems
