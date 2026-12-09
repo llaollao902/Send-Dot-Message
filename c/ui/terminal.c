@@ -85,7 +85,7 @@ int  term_is_interactive(void) {
  }          
 void term_get_size(int *cols, int *rows) {
     // initialize columns and rows to default values
-    int c = 80, r = 24
+    int c = 80, r = 24;
 #ifdef _WIN32 
     CONSOLE_SCREEN_BUFFER_INFO info;
 
@@ -109,9 +109,25 @@ void term_get_size(int *cols, int *rows) {
     if (cols) *cols = c;
     if (rows) *rows = r;
 
- }   
-int  term_poll_key(void) { return -1; }               /* TODO: -1 if no key is waiting */
-void term_wait_ms(unsigned ms) { MW_UNUSED(ms); }     /* TODO: wait for a key or the time */
+}   
+
+int  term_poll_key(void) { 
+
+#ifdef _WIN32
+    // return -1 if no key is waiting
+    if (!_kbhit()) return -1;
+    int ch = _getch();
+    if (ch == 0 || ch == 0xE0) { _getch(); return -1; }   // arrow / function key: ignore 
+    return ch;
+#else
+    // else, read a single char from stdin and return it as an int
+    unsigned char c;
+    return read(0, &c, 1) == 1 ? (int)c : -1;
+#endif
+}         
+
+// wait for a key or the time
+void term_wait_ms(unsigned ms) { mw_sleep_ms(ms); }     /* TODO: wait for a key or the time */
 
 void term_put_line(int row, const char *text) { MW_UNUSED(row); MW_UNUSED(text); }   /* TODO */
 void term_clear_below(int first_row) { MW_UNUSED(first_row); }                       /* TODO */
