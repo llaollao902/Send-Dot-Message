@@ -134,18 +134,24 @@ void term_wait_ms(unsigned ms) { mw_sleep_ms(ms); }
 void term_put_line(int row, const char *text)
 {
     if (row < 1 || row > MW_MAX_SCREEN_ROWS) return;
-    printf("\x1b[%d;1H%s\x1b[K", row, text);        /* go to the row, write, clear the rest */
+    printf("\x1b[%d;1H%s\x1b[K", row, text);        // go to the row, write, clear the rest
 }
 
 void term_clear_below(int first_row)
 {
+    // get the number of columns and rows of the terminal
     int cols, rows;
     term_get_size(&cols, &rows);
+
+    // limit the number of rows to MW_MAX_SCREEN_ROWS
     if (rows > MW_MAX_SCREEN_ROWS) rows = MW_MAX_SCREEN_ROWS;
+
+    // clear the lines from first_row to the last row
     for (int r = first_row < 1 ? 1 : first_row; r <= rows; r++) term_put_line(r, "");
 }                  
 
-void term_invalidate(void) { /* TODO */ }
+void term_invalidate(void) { fputs("\x1b[2J", stdout); }    // clear the whole screen 
+
 void term_flush(void) { fflush(stdout); }
 
 int term_read_line(int row, const char *prompt, char *buf, size_t cap)
