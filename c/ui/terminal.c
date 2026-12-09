@@ -69,6 +69,7 @@ void term_init(void) {
     fputs("\x1b[?1049h\x1b[?25l\x1b[2J", stdout);   // separate screen, hidden cursor, clear
     fflush(stdout);
 }
+
 void term_shutdown(void) { 
     // if the terminal is not active, do nothing
     if (!g_active) return;
@@ -77,12 +78,13 @@ void term_shutdown(void) {
     g_active = 0;
     fputs("\x1b[?25h\x1b[?1049l", stdout);          // cursor back, old screen back 
     fflush(stdout);
- }
+}
 
 int  term_is_interactive(void) { 
     // is input and output a terminal? 
     return MW_ISATTY(0) && MW_ISATTY(1);
- }          
+}  
+
 void term_get_size(int *cols, int *rows) {
     // initialize columns and rows to default values
     int c = 80, r = 24;
@@ -127,14 +129,22 @@ int  term_poll_key(void) {
 }         
 
 // wait for a key or the time
-void term_wait_ms(unsigned ms) { mw_sleep_ms(ms); }     /* TODO: wait for a key or the time */
+void term_wait_ms(unsigned ms) { mw_sleep_ms(ms); }     
 
 void term_put_line(int row, const char *text)
 {
     if (row < 1 || row > MW_MAX_SCREEN_ROWS) return;
     printf("\x1b[%d;1H%s\x1b[K", row, text);        /* go to the row, write, clear the rest */
 }
-void term_clear_below(int first_row) { MW_UNUSED(first_row); }                       /* TODO */
+
+void term_clear_below(int first_row)
+{
+    int cols, rows;
+    term_get_size(&cols, &rows);
+    if (rows > MW_MAX_SCREEN_ROWS) rows = MW_MAX_SCREEN_ROWS;
+    for (int r = first_row < 1 ? 1 : first_row; r <= rows; r++) term_put_line(r, "");
+}                  
+
 void term_invalidate(void) { /* TODO */ }
 void term_flush(void) { fflush(stdout); }
 
