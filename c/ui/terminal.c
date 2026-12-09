@@ -83,7 +83,33 @@ int  term_is_interactive(void) {
     // is input and output a terminal? 
     return MW_ISATTY(0) && MW_ISATTY(1);
  }          
-void term_get_size(int *cols, int *rows) { *cols = 80; *rows = 24; }   /* TODO */
+void term_get_size(int *cols, int *rows) {
+    // initialize columns and rows to default values
+    int c = 80, r = 24
+#ifdef _WIN32 
+    CONSOLE_SCREEN_BUFFER_INFO info;
+
+    // get the console screen buffer info and 
+    // calculate the number of columns and rows
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info)) {
+        c = info.srWindow.Right - info.srWindow.Left + 1;
+        r = info.srWindow.Bottom - info.srWindow.Top + 1;
+    }
+#else
+    struct winsize ws;
+
+    // get the window size using ioctl and 
+    // check if the number of columns and rows is valid
+    if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0) { 
+        c = ws.ws_col; 
+        r = ws.ws_row; 
+    }
+#endif
+    // set the output parameters if they are not NULL
+    if (cols) *cols = c;
+    if (rows) *rows = r;
+
+ }   
 int  term_poll_key(void) { return -1; }               /* TODO: -1 if no key is waiting */
 void term_wait_ms(unsigned ms) { MW_UNUSED(ms); }     /* TODO: wait for a key or the time */
 
