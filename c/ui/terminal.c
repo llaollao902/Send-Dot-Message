@@ -152,17 +152,35 @@ void term_clear_below(int first_row)
 
 void term_invalidate(void) { fputs("\x1b[2J", stdout); }    // clear the whole screen 
 
+// flush the output buffer to the terminal
 void term_flush(void) { fflush(stdout); }
 
 int term_read_line(int row, const char *prompt, char *buf, size_t cap)
-{
-    MW_UNUSED(row); MW_UNUSED(prompt);
-    if (cap) buf[0] = '\0';
-    return 0;                                         /* TODO: 1 if a line was read */
+{   
+    // initialize the buffer to an empty string
+    buf[0] = '\0';
+    if (!g_active) return fgets(buf, (int)cap, stdin) != NULL;      // not a terminal: plain input
+#ifndef _WIN32
+    set_raw(0);                             // normal typing (echo, backspace, Enter)
+#endif
+    printf("\x1b[%d;1H\x1b[K%s\x1b[?25h", row, prompt);             // prompt, show the cursor
+    fflush(stdout);
+
+    // read a line from stdin and remove the trailing newline or carriage return
+    int ok = fgets(buf, (int)cap, stdin) != NULL;
+    size_t n = strlen(buf);
+
+    // remove trailing newline or carriage return characters from the buffer
+    while (n && (buf[n - 1] == '\n' || buf[n - 1] == '\r')) buf[--n] = '\0';
+    fputs("\x1b[?25l", stdout);
+#ifndef _WIN32
+    set_raw(1);            // restore raw mode for further input
+#endif
+    return ok;            // return whether the read was successful
 }
 
 void term_progress_bar(char *dst, size_t cap, double fraction, int width)
 {
     MW_UNUSED(fraction); MW_UNUSED(width);
-    if (cap) dst[0] = '\0';                           /* TODO: "[#####-----]" */
+    if (cap) dst[0] = '\0';                           // TODO: "[#####-----]" */
 }
