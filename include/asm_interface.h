@@ -1,11 +1,9 @@
 /* asm_interface.h -- C view of the NASM routines in asm/.
  *
- * ABI: every routine uses the platform's native C calling convention (System V
- * AMD64 on Linux, Microsoft x64 on Windows), so the C compiler needs no special
- * attributes.  Each takes at most four integer/pointer arguments (no floats by
- * value) and returns an integer in RAX.  asm/common/mw_abi.inc normalises the argument
- * registers.  Routines may clobber RAX RCX RDX RSI RDI R8-R11 XMM0-XMM5 and
- * preserve RBX RBP R12-R15 XMM6-XMM15.  Pointers need no alignment.
+ * ABI: 32-bit x86 cdecl on Linux and MinGW Windows. Arguments are on the
+ * stack, with 64-bit arguments occupying two 32-bit slots. Integers and
+ * pointers return in EAX, and uint64_t returns in EDX:EAX. See
+ * asm/common/mw_abi.inc for the register and stack rules.
  */
 #ifndef MW_ASM_INTERFACE_H
 #define MW_ASM_INTERFACE_H

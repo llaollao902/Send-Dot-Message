@@ -11,7 +11,7 @@
 ; NO-BRANCH TRICK: '.' (0x2E) is exactly '-' (0x2D) + 1, and CMP leaves
 ;     CF = (frames[i] < dash_at).  So
 ;         mov al, '-'
-;         cmp r9d, edx        ; CF = shorter than a dash
+;         cmp ecx, edx        ; frame length < dash threshold sets CF
 ;         adc al, 0           ; '-' + CF  ->  '.' for short beeps
 ; =============================================================================
 
@@ -19,13 +19,11 @@
 
 section .text
 
-MW_GLOBAL mw_beeps_to_pattern
-
 ; size_t mw_beeps_to_pattern(const uint32_t *frames, size_t n, uint32_t dash_at, char *out)
-;   RDI = frames   RSI = n   EDX = dash_at   RCX = out
-mw_beeps_to_pattern:
+;   After MW_ENTER: [ebp+8] = frames, [ebp+12] = n, [ebp+16] = dash_at, [ebp+20] = out.
+MW_FUNCTION mw_beeps_to_pattern
     MW_ENTER
-    mov     rax, rsi                    ; TODO (returns n)
+    mov     eax, [ebp + 12]                    ; TODO (returns n)
     MW_LEAVE
 
 MW_NOEXEC_STACK

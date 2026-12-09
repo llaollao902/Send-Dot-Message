@@ -103,168 +103,154 @@ MORSE_COUNT equ ($ - morse_table) / REC_SIZE
 hex_digits: db "0123456789ABCDEF"
 
 section .bss
-by_char: resq 256          ; char -> address of its pattern string (0 = none)
+by_char: resd 256          ; char -> address of its pattern string (0 = none)
 by_code: resb MAX_CODE + 1 ; packed pattern -> character (0 = none)
 ready:   resb 1            ; 1 once the two arrays above are built
 
 section .text
 
-MW_GLOBAL mw_morse_init
-MW_GLOBAL mw_morse_count
-MW_GLOBAL mw_morse_record
-MW_GLOBAL mw_morse_pattern
-MW_GLOBAL mw_morse_pattern_i
-MW_GLOBAL mw_morse_char
-MW_GLOBAL mw_pack_pattern
-MW_GLOBAL mw_pack_pattern_rec
-MW_GLOBAL mw_unpack_pattern
-MW_GLOBAL mw_format_binary
-MW_GLOBAL mw_format_hex
-
-; Enter an internal routine with the usual 16-byte call-site stack alignment.
-%macro CALL_INTERNAL 1
-    MW_ENTER
-    sub     rsp, 8
-    call    %1
-    add     rsp, 8
-    MW_LEAVE
+; Load a data address relative to the current instruction, keeping ELF PIE
+; and Windows relocation support with the same source.
+%macro MORSE_ADDRESS 1
+    call    morse_get_pc
+%%base:
+    lea     eax, [eax + %1 - %%base]
 %endmacro
 
-; int mw_morse_init(void)
-;   Build by_char and by_code from the table (once; check `ready`).
-;   For every record: by_char[c] = address of its pattern (letters: lower case too);
-;   by_code[pack(pattern)] = c.   Returns the number of entries.
-mw_morse_init:
-    CALL_INTERNAL mw_morse_init_i
+morse_get_pc:
+    mov     eax, [esp]
+    ret
 
-mw_morse_init_i:
-    cmp     byte [ready], 0
+; int mw_morse_init(void)
+;   Build by_char and by_code once. Each record contributes a character
+;   (including a lowercase alias for letters) and a packed pattern.
+MW_FUNCTION mw_morse_init
+morse_init:
+    MORSE_ADDRESS by_char
+    cmp     byte [eax + ready - by_char], 0
     jne     .done
 
-    push    rbx
-    push    r12
-    push    r13
-    lea     rbx, [morse_table]
-    mov     r12d, MORSE_COUNT
+    push    ebx
+    push    esi
+    push    edi
+    mov     edi, eax
+    MORSE_ADDRESS morse_table
+    mov     ebx, eax
+    add     eax, MORSE_COUNT * REC_SIZE
+    push    eax                         ; address just past the final record
 .record:
-    movzx   r13d, byte [rbx]
-    lea     rdi, [rbx + 1]
-    lea     rdx, [by_char]
-    mov     [rdx + r13*8], rdi
-    cmp     r13d, 'A'
+    movzx   esi, byte [ebx]
+    lea     ecx, [ebx + 1]
+    mov     [edi + esi*4], ecx
+    cmp     esi, 'A'
     jb      .length
-    cmp     r13d, 'Z'
+    cmp     esi, 'Z'
     ja      .length
-    lea     eax, [r13 + 'a' - 'A']
-    mov     [rdx + rax*8], rdi
+    mov     [edi + esi*4 + ('a' - 'A')*4], ecx
 
 .length:
-    xor     esi, esi
+    xor     edx, edx
 .length_loop:
-    cmp     byte [rdi + rsi], 0
+    cmp     byte [ecx + edx], 0
     je      .store_code
-    inc     esi
+    inc     edx
     jmp     .length_loop
 .store_code:
-    call    mw_pack_pattern_i
-    lea     rdx, [by_code]
-    mov     [rdx + rax], r13b
-    add     rbx, REC_SIZE
-    dec     r12d
-    jnz     .record
+    call    pack_pattern
+    mov     edx, esi
+    mov     [edi + eax + by_code - by_char], dl
+    add     ebx, REC_SIZE
+    cmp     ebx, [esp]
+    jne     .record
 
-    mov     byte [ready], 1
-    pop     r13
-    pop     r12
-    pop     rbx
+    mov     byte [edi + ready - by_char], 1
+    add     esp, 4
+    pop     edi
+    pop     esi
+    pop     ebx
 .done:
     mov     eax, MORSE_COUNT
     ret
 
 ; int mw_morse_count(void)           number of table entries
-mw_morse_count:
+MW_FUNCTION mw_morse_count
     mov     eax, MORSE_COUNT
     ret
 
 ; const char *mw_morse_record(size_t index)
-;   Address of record `index` = morse_table + index * REC_SIZE, or 0 if index >= count.
-;   (byte 0 = the character, bytes 1.. = the pattern)
-mw_morse_record:
-    MW_ENTER
+;   Address of the record, or NULL if index >= count.
+;   Byte 0 is the character, followed by its NUL-terminated pattern.
+MW_FUNCTION mw_morse_record
+    mov     ecx, [esp + 4]
     xor     eax, eax
-    cmp     rdi, MORSE_COUNT
+    cmp     ecx, MORSE_COUNT
     jae     .done
-    imul    rdi, REC_SIZE
-    lea     rax, [morse_table]
-    add     rax, rdi
+    imul    ecx, REC_SIZE
+    MORSE_ADDRESS morse_table
+    add     eax, ecx
 .done:
-    MW_LEAVE
+    ret
 
 ; const char *mw_morse_pattern(int ch)
-;   Pattern string for a character (".-" for 'A' or 'a'), or 0 if it has none.
-;   Reject ch > 255 (an unsigned compare also catches negatives), make sure the
-;   table is initialised, then return by_char[ch].
-mw_morse_pattern:
-    CALL_INTERNAL mw_morse_pattern_i
-
-mw_morse_pattern_i:
+;   Reject ch outside 0..255, then look up its pattern in the initialized table.
+;   The encoder's internal entry point uses the same stack argument.
+MW_FUNCTION mw_morse_pattern
+MW_FUNCTION mw_morse_pattern_i
+    mov     ecx, [esp + 4]
     xor     eax, eax
-    cmp     edi, 255
+    cmp     ecx, 255
     ja      .done
-    push    rbx
-    mov     ebx, edi
-    call    mw_morse_init_i
-    lea     rdx, [by_char]
-    mov     rax, [rdx + rbx*8]
-    pop     rbx
+    push    ebx
+    mov     ebx, ecx
+    call    morse_init
+    MORSE_ADDRESS by_char
+    mov     eax, [eax + ebx*4]
+    pop     ebx
 .done:
     ret
 
 ; int mw_morse_char(const char *pattern, size_t len)
-;   The character for a pattern (".-" -> 'A'), or 0.  len must be 1..8.
-;   Pack the pattern (use the RECURSIVE packer), then return by_code[code].
-mw_morse_char:
-    CALL_INTERNAL mw_morse_char_i
-
-mw_morse_char_i:
-    push    rbx
-    call    mw_pack_pattern_rec_i
+;   Pack with the recursive packer, then return by_code[code] or 0.
+MW_FUNCTION mw_morse_char
+    mov     ecx, [esp + 4]
+    mov     edx, [esp + 8]
+    call    pack_pattern_rec
     test    eax, eax
     jz      .done
+    push    ebx
     mov     ebx, eax
-    call    mw_morse_init_i
-    lea     rdx, [by_code]
-    movzx   eax, byte [rdx + rbx]
+    call    morse_init
+    MORSE_ADDRESS by_code
+    movzx   eax, byte [eax + ebx]
+    pop     ebx
 .done:
-    pop     rbx
     ret
 
 ; uint32_t mw_pack_pattern(const char *s, size_t len)          ITERATIVE
 ;   code = 1; for each symbol: code = code*2 + (symbol == '-').
 ;   Any other symbol, len == 0 or len > 8: return 0.
-mw_pack_pattern:
-    CALL_INTERNAL mw_pack_pattern_i
-
-mw_pack_pattern_i:
-    test    rdi, rdi
+MW_FUNCTION mw_pack_pattern
+    mov     ecx, [esp + 4]
+    mov     edx, [esp + 8]
+pack_pattern:                           ; ECX = s, EDX = len
+    test    ecx, ecx
     jz      .invalid
-    test    rsi, rsi
+    test    edx, edx
     jz      .invalid
-    cmp     rsi, MAX_ELEMENTS
+    cmp     edx, MAX_ELEMENTS
     ja      .invalid
 
     mov     eax, 1
 .next:
     shl     eax, 1
-    mov     dl, [rdi]
-    cmp     dl, '.'
+    cmp     byte [ecx], '.'
     je      .advance
-    cmp     dl, '-'
+    cmp     byte [ecx], '-'
     jne     .invalid
     or      eax, 1
 .advance:
-    inc     rdi
-    dec     rsi
+    inc     ecx
+    dec     edx
     jnz     .next
     ret
 .invalid:
@@ -273,18 +259,17 @@ mw_pack_pattern_i:
 
 ; uint32_t mw_pack_pattern_rec(const char *s, size_t len)      RECURSIVE
 ;   pack(s, 0) = 1;  pack(s, n) = pack(s, n-1) * 2 + (s[n-1] == '-').
-;   Push what you need to keep (callee-saved RBX is handy), call yourself with
-;   len-1, then use the result.  Same answers as mw_pack_pattern, including 0.
-mw_pack_pattern_rec:
-    CALL_INTERNAL mw_pack_pattern_rec_i
-
-mw_pack_pattern_rec_i:
+;   Save the final symbol across the recursive call and append it on return.
+MW_FUNCTION mw_pack_pattern_rec
+    mov     ecx, [esp + 4]
+    mov     edx, [esp + 8]
+pack_pattern_rec:                       ; ECX = s, EDX = len
     xor     eax, eax
-    test    rdi, rdi
+    test    ecx, ecx
     jz      .done
-    test    rsi, rsi
+    test    edx, edx
     jz      .done
-    cmp     rsi, MAX_ELEMENTS
+    cmp     edx, MAX_ELEMENTS
     ja      .done
     jmp     pack_prefix
 .done:
@@ -292,11 +277,11 @@ mw_pack_pattern_rec_i:
 
 ; The empty prefix contributes the marker. The public packer rejects empty input.
 pack_prefix:
-    test    rsi, rsi
+    test    edx, edx
     jz      .marker
-    push    rbx
-    dec     rsi
-    mov     bl, [rdi + rsi]
+    push    ebx
+    dec     edx
+    mov     bl, [ecx + edx]
     call    pack_prefix
     shl     eax, 1
     jz      .done                       ; an invalid prefix must stay invalid
@@ -306,7 +291,7 @@ pack_prefix:
     jne     .invalid
     or      eax, 1
 .done:
-    pop     rbx
+    pop     ebx
     ret
 .invalid:
     xor     eax, eax
@@ -317,73 +302,89 @@ pack_prefix:
 
 ; size_t mw_unpack_pattern(uint32_t code, char *out)
 ;   Inverse of the packer: write the pattern text and a NUL to out (9 bytes), return
-;   its length.  Code outside 2..511: write "" and return 0.
-;   Hint: BSR finds the marker bit; BT tests each lower bit in turn.
-mw_unpack_pattern:
-    MW_ENTER
+;   its length. Code outside 2..511: write "" and return 0.
+;   BSR finds the marker bit; BT tests each lower bit in turn.
+MW_FUNCTION mw_unpack_pattern
+    mov     edx, [esp + 4]
+    mov     ecx, [esp + 8]
+    push    esi
+    push    edi
+    mov     esi, edx
+    mov     edi, ecx
     xor     eax, eax
-    cmp     edi, 2
+    cmp     esi, 2
     jb      .terminate
-    cmp     edi, MAX_CODE
+    cmp     esi, MAX_CODE
     ja      .terminate
 
-    bsr     ecx, edi
+    bsr     ecx, esi
 .next:
     dec     ecx
     mov     dl, '.'
-    bt      edi, ecx
+    bt      esi, ecx
     jnc     .store
     mov     dl, '-'
 .store:
-    mov     [rsi + rax], dl
+    mov     [edi + eax], dl
     inc     eax
     test    ecx, ecx
     jnz     .next
 .terminate:
-    mov     byte [rsi + rax], 0
-    MW_LEAVE
+    mov     byte [edi + eax], 0
+    pop     edi
+    pop     esi
+    ret
 
 ; size_t mw_format_binary(uint32_t value, size_t nbits, char *out)
-;   The lowest `nbits` bits of value as '0'/'1' characters, most significant first,
-;   then a NUL.  Returns nbits. Fill from right to left, zero-padding as needed.
-mw_format_binary:
+;   Fill from right to left, zero-padding as needed. Return nbits.
+MW_FUNCTION mw_format_binary
     MW_ENTER
-    mov     rax, rsi
-    mov     byte [rdx + rsi], 0
-    test    rsi, rsi
+    push    ebx
+    mov     ebx, [ebp + 8]
+    mov     eax, [ebp + 12]
+    mov     edx, [ebp + 16]
+    mov     byte [edx + eax], 0
+    test    eax, eax
     jz      .done
 .next:
-    dec     rsi
+    dec     eax
     mov     cl, '0'
-    shr     edi, 1
+    shr     ebx, 1
     adc     cl, 0
-    mov     [rdx + rsi], cl
-    test    rsi, rsi
+    mov     [edx + eax], cl
+    test    eax, eax
     jnz     .next
 .done:
+    mov     eax, [ebp + 12]
+    pop     ebx
     MW_LEAVE
 
 ; size_t mw_format_hex(uint32_t value, size_t ndigits, char *out)
-;   The lowest `ndigits` hex digits (upper case, e.g. "01AF") then a NUL.
-;   Returns ndigits.  Hint: shift right 4 bits at a time, AND 15, index the
-;   string "0123456789ABCDEF".
-mw_format_hex:
+;   Fill from right to left using uppercase digits. Return ndigits.
+MW_FUNCTION mw_format_hex
     MW_ENTER
-    mov     rax, rsi
-    mov     byte [rdx + rsi], 0
-    test    rsi, rsi
+    push    ebx
+    push    esi
+    mov     ebx, [ebp + 8]
+    mov     esi, [ebp + 12]
+    mov     edx, [ebp + 16]
+    mov     byte [edx + esi], 0
+    test    esi, esi
     jz      .done
-    lea     r8, [hex_digits]
+    MORSE_ADDRESS hex_digits
 .next:
-    dec     rsi
-    mov     ecx, edi
+    dec     esi
+    mov     ecx, ebx
     and     ecx, 15
-    mov     cl, [r8 + rcx]
-    mov     [rdx + rsi], cl
-    shr     edi, 4
-    test    rsi, rsi
+    mov     cl, [eax + ecx]
+    mov     [edx + esi], cl
+    shr     ebx, 4
+    test    esi, esi
     jnz     .next
 .done:
+    mov     eax, [ebp + 12]
+    pop     esi
+    pop     ebx
     MW_LEAVE
 
 MW_NOEXEC_STACK
