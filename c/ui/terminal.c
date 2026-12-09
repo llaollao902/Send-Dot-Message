@@ -129,7 +129,11 @@ int  term_poll_key(void) {
 // wait for a key or the time
 void term_wait_ms(unsigned ms) { mw_sleep_ms(ms); }     /* TODO: wait for a key or the time */
 
-void term_put_line(int row, const char *text) { MW_UNUSED(row); MW_UNUSED(text); }   /* TODO */
+void term_put_line(int row, const char *text)
+{
+    if (row < 1 || row > MW_MAX_SCREEN_ROWS) return;
+    printf("\x1b[%d;1H%s\x1b[K", row, text);        /* go to the row, write, clear the rest */
+}
 void term_clear_below(int first_row) { MW_UNUSED(first_row); }                       /* TODO */
 void term_invalidate(void) { /* TODO */ }
 void term_flush(void) { fflush(stdout); }
