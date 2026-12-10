@@ -5,11 +5,21 @@
  * The decoder's first guess of the sender's speed is the encoder's speed setting. */
 #include "settings.h"
 #include "ui.h"
+#include "audio.h"
+#include <stdlib.h>
+#include <string.h>
 
 mw_settings_t g_set;
 
 /* TODO: defaults from MW_DEFAULT_* in morsewave.h, sensitivity 5, devices -1 (default) */
-void settings_init(void) { /* TODO */ }
+void settings_init(void) { 
+    g_set.wpm = MW_DEFAULT_WPM;
+    g_set.tone_hz = MW_DEFAULT_TONE_HZ;
+    g_set.volume = MW_DEFAULT_VOLUME;
+    g_set.sensitivity = 5;
+    g_set.in_device = g_set.out_device = -1;
+    g_set.rate = MW_DEFAULT_RATE;
+ }
 
 /* TODO: copy wpm, tone_hz, volume, rate from g_set into the encoder configuration
  * (start from mw_enc_cfg_default) */

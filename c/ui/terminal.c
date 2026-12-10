@@ -125,6 +125,7 @@ int  term_poll_key(void) {
     unsigned char c;
     return read(0, &c, 1) == 1 ? (int)c : -1;
 #endif
+
 }         
 
 // wait for a key or the time
