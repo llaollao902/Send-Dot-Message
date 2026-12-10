@@ -33,21 +33,18 @@
 
 section .text
 
-MW_GLOBAL mw_notation_to_runs
-MW_GLOBAL mw_runs_total_units
-
 ; size_t mw_notation_to_runs(const char *notation, mw_run_t *runs, size_t *beeps)
 ;   Returns the number of records written; *beeps (may be NULL) = number of beeps.
 ;   `runs` has room for 2 * strlen(notation) records.
-mw_notation_to_runs:
+MW_FUNCTION mw_notation_to_runs
     MW_ENTER
     xor     eax, eax                    ; TODO
     MW_LEAVE
 
 ; size_t mw_runs_total_units(const mw_run_t *runs, size_t n)
 ;   Sum of the `units` fields of n records.  Address of runs[i].units:
-;   [rdi + rcx*8 + 4]  (base + scaled index + displacement: indirect addressing)
-mw_runs_total_units:
+;   [edi + ecx*8 + 4]  (base + scaled index + displacement: indirect addressing)
+MW_FUNCTION mw_runs_total_units
     MW_ENTER
     xor     eax, eax                    ; TODO
     MW_LEAVE

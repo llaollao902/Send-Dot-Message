@@ -12,7 +12,7 @@
 ;         power = s1*s1 + s2*s2 - c*s1*s2
 ;     Doubles live in XMM registers: movsd, mulsd, addsd, subsd, cvtsi2sd.
 ;     Samples are int16: movsx then cvtsi2sd.  Store power through the pointer, return n.
-;     (XMM0-XMM5 may be clobbered; do not touch XMM6-XMM15.)
+;     This routine can use XMM0-XMM5 for its intermediate values.
 ;
 ; mw_signal_stats(x, n, out2)
 ;     out2[0] = sum of x[i]*x[i]  (64-bit, no overflow for 5 ms blocks)
@@ -24,21 +24,18 @@
 
 section .text
 
-MW_GLOBAL mw_goertzel_power
-MW_GLOBAL mw_signal_stats
-
 ; size_t mw_goertzel_power(const int16_t *x, uint32_t n, const double *coeff, double *power)
-;   RDI = x   ESI = n   RDX = coeff   RCX = power
-mw_goertzel_power:
+;   After MW_ENTER: [ebp+8] = x, [ebp+12] = n, [ebp+16] = coeff, [ebp+20] = power.
+MW_FUNCTION mw_goertzel_power
     MW_ENTER
-    mov     eax, esi                    ; TODO (returns n)
+    mov     eax, [ebp + 12]                    ; TODO (returns n)
     MW_LEAVE
 
 ; size_t mw_signal_stats(const int16_t *x, size_t n, uint64_t *out2)
-;   RDI = x   RSI = n   RDX = out2
-mw_signal_stats:
+;   After MW_ENTER: [ebp+8] = x, [ebp+12] = n, [ebp+16] = out2.
+MW_FUNCTION mw_signal_stats
     MW_ENTER
-    mov     rax, rsi                    ; TODO (returns n)
+    mov     eax, [ebp + 12]                    ; TODO (returns n)
     MW_LEAVE
 
 MW_NOEXEC_STACK
