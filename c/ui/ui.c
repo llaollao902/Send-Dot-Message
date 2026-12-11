@@ -56,7 +56,12 @@ void ui_line(int row, const char *fmt, ...) {
     term_put_line(row, buf);
 }
 
-void ui_footer(const char *hints) { MW_UNUSED(hints); /* TODO */ }
+void ui_footer(const char *hints) {
+    int cols, rows;
+    term_get_size(&cols, &rows);
+    if (rows > MW_MAX_SCREEN_ROWS) rows = MW_MAX_SCREEN_ROWS;
+    ui_line(rows, "  %s" , hints);
+}
 int  ui_wait_key(void) { return -1; /* TODO */ }
 
 int ui_prompt(int row, const char *prompt, char *buf, size_t cap)
