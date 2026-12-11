@@ -26,6 +26,7 @@
 #endif
 
 static int g_active;                        /* 1 between term_init() and term_shutdown() */
+static void on_ctrl_c(int sig);
 
 #ifdef _WIN32
 static DWORD g_old_out_mode;
@@ -61,7 +62,6 @@ void term_init(void) {
     tcgetattr(0, &g_old_tio);
     set_raw(1);
 #endif
-
     atexit(term_shutdown);                  // restored when the program ends normally 
     signal(SIGINT, on_ctrl_c);              // and on Ctrl+C
     g_active = 1;
@@ -83,6 +83,12 @@ int  term_is_interactive(void) {
     // is input and output a terminal? 
     return MW_ISATTY(0) && MW_ISATTY(1);
 }  
+
+static void on_ctrl_c(int sig) {
+    (void)sig;
+    term_shutdown();
+    _Exit(130);
+}
 
 void term_get_size(int *cols, int *rows) {
     // initialize columns and rows to default values
