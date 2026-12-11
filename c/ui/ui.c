@@ -21,13 +21,22 @@
  *   [1] Encoder  [2] Decoder  [3] Settings  [4] Morse chart  [5] Exit
  *   Call mw_audio_init quietly first and mw_audio_terminate before returning.
  */
+#define _XOPEN_SOURCE 700
 #include "ui.h"
-#include "audio.h"
 #include "settings.h"
+#include "audio.h"
 #include <stdarg.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#ifdef _WIN32
+#  include <stdlib.h>
+#else
+#  include <limits.h>
+#  include <unistd.h>
+#endif
 
-void ui_clear(void) { /* TODO */ }
+void ui_clear(void) { term_invalidate(); }
 void ui_header(const char *subtitle) { MW_UNUSED(subtitle); /* TODO */ }
 void ui_line(int row, const char *fmt, ...) { MW_UNUSED(row); MW_UNUSED(fmt); /* TODO */ }
 void ui_footer(const char *hints) { MW_UNUSED(hints); /* TODO */ }
