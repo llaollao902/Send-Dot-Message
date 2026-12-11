@@ -46,7 +46,16 @@ void ui_header(const char *subtitle) {
     ui_line(5, "");
     ui_line(6, "  %s" , subtitle);
 }
-void ui_line(int row, const char *fmt, ...) { MW_UNUSED(row); MW_UNUSED(fmt); /* TODO */ }
+
+void ui_line(int row, const char *fmt, ...) { 
+    char buf[400];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    term_put_line(row, buf);
+}
+
 void ui_footer(const char *hints) { MW_UNUSED(hints); /* TODO */ }
 int  ui_wait_key(void) { return -1; /* TODO */ }
 
