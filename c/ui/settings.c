@@ -11,8 +11,8 @@
 
 mw_settings_t g_set;
 
-/* TODO: defaults from MW_DEFAULT_* in morsewave.h, sensitivity 5, devices -1 (default) */
 void settings_init(void) { 
+    // initialize the global settings structure with default values
     g_set.wpm = MW_DEFAULT_WPM;
     g_set.tone_hz = MW_DEFAULT_TONE_HZ;
     g_set.volume = MW_DEFAULT_VOLUME;
@@ -21,12 +21,21 @@ void settings_init(void) {
     g_set.rate = MW_DEFAULT_RATE;
  }
 
-/* TODO: copy wpm, tone_hz, volume, rate from g_set into the encoder configuration
- * (start from mw_enc_cfg_default) */
-void settings_enc_cfg(mw_enc_cfg_t *c) { mw_enc_cfg_default(c); }
+void settings_enc_cfg(mw_enc_cfg_t *c) { 
+    // initialize the encoder configuration structure with default 
+    // values and copy the relevant settings from g_set
+    mw_enc_cfg_default(c);
+    c -> rate = g_set.rate; 
+    c -> tone_hz = g_set.tone_hz; 
+    c -> wpm = g_set.wpm; 
+    c -> volume = g_set.volume;
+ }
 
 /* TODO: copy rate, tone_hz, sensitivity from g_set; initial_wpm = g_set.wpm */
-void settings_dec_cfg(mw_dec_cfg_t *c) { mw_dec_cfg_default(c); }
+void settings_dec_cfg(mw_dec_cfg_t *c) { 
+    mw_dec_cfg_default(c);
+    c
+ }
 
 /* TODO: the Settings screen: list the values with numbers, let the user pick one and
  * type a new value (validate the range), device pickers using mw_audio_device_info. */
