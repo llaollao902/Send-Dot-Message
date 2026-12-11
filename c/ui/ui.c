@@ -62,7 +62,14 @@ void ui_footer(const char *hints) {
     if (rows > MW_MAX_SCREEN_ROWS) rows = MW_MAX_SCREEN_ROWS;
     ui_line(rows, "  %s" , hints);
 }
-int  ui_wait_key(void) { return -1; /* TODO */ }
+
+int  ui_wait_key(void) {
+    for (;;) {
+        int k = term_poll_key();
+        if (k >= 0) return k;
+        mw_sleep_ms(15);
+    }
+}
 
 int ui_prompt(int row, const char *prompt, char *buf, size_t cap)
 {
