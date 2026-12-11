@@ -8,6 +8,7 @@
 #include "audio.h"
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 mw_settings_t g_set;
 
@@ -39,6 +40,58 @@ void settings_dec_cfg(mw_dec_cfg_t *c) {
     c -> tone_hz = g_set.tone_hz;
     c -> sensitivity = g_set.sensitivity;
     c -> initial_wpm = g_set.wpm;
+}
+
+static void device_line(char *dst, size_t cap, int dev, int output)
+{
+    snprintf(dst, cap, "%s%s", dev < 0 ? "default: " : "", mw_audio_device_name(dev, output));
+}
+
+/* Lists devices that can play (output) or record (input) and asks for a number. */
+static void pick_device(int output)
+{
+    ui_clear();
+    ui_header(output ? "Settings > Speaker (output device)" : "Settings > Microphone (input device)");
+    int row = 7, n = mw_audio_device_count(), shown = 0;
+    for (int i = 0; i < n && row < 40; i++) {
+        char name[160]; int in_ch = 0, out_ch = 0;
+        if (mw_audio_device_info(i, name, sizeof name, &in_ch, &out_ch) != MW_OK) continue;
+        if ((output ? out_ch : in_ch) < 1) continue;
+        ui_line(row++, "   [%2d]  %.70s", i, name);
+        shown++;
+    }
+    if (!shown) ui_line(row++, "   (no devices found)");
+    char buf[32];
+    ui_prompt(row + 1, "  Device number (Enter = system default): ", buf, sizeof buf);
+    if (!buf[0]) { if (output) g_set.out_device = -1; else g_set.in_device = -1; return; }
+    char *end; long v = strtol(buf, &end, 10);
+    if (*end || v < 0 || v >= n) { ui_message("Settings", "'%s' is not a valid device number.", buf); return; }
+    if (output) g_set.out_device = (int)v; else g_set.in_device = (int)v;
+}
+
+static void edit_number(const char *name, const char *range_text,
+                        double min_value, double max_value, double *value,
+                        double display_multiplier)
+{
+    char buf[32];
+    ui_prompt(16, "  Enter the new value: ", buf, sizeof buf);
+    if (!buf[0]) return;
+
+    char *end;
+    double entered = strtod(buf, &end);
+    if (*end || !isfinite(entered)) {
+        ui_message("Settings", "'%s' is not a valid number.", buf);
+        return;
+    }
+
+    double min_entered = min_value * display_multiplier;
+    double max_entered = max_value * display_multiplier;
+    if (entered < min_entered || entered > max_entered) {
+        ui_message("Settings", "%s must be in the range %s.", name, range_text);
+        return;
+    }
+
+    *value = entered / display_multiplier;
 }
 
 void ui_settings(void) {
