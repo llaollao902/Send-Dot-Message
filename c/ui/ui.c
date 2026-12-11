@@ -71,17 +71,21 @@ int  ui_wait_key(void) {
     }
 }
 
-int ui_prompt(int row, const char *prompt, char *buf, size_t cap)
-{
-    MW_UNUSED(row); MW_UNUSED(prompt);
-    if (cap) buf[0] = '\0';
-    return 0;                                          /* TODO */
+int ui_prompt(int row, const char *prompt, char *buf, size_t cap) {
+    int ok = term_read_line(row, prompt, buf, cap);
+    strip_quotes(buf);
+    return ok;                                          
 }
 
-int ui_yes_no(int row, const char *question, int default_yes)
-{
-    MW_UNUSED(row); MW_UNUSED(question);
-    return default_yes;                                /* TODO */
+int ui_yes_no(int row, const char *question, int default_yes) {
+    ui_line(row, "%s %s", question, default_yes ? "[Y/n]" : "[y/N]");
+    term_flush();
+    for (;;) {
+        int k = ui_wait_key();
+        if (k == 'y' || k == 'Y') return 1;
+        if (k == 'n' || k == 'N') return 0;
+        if (k == '\r' || k == '\n') return default_yes;
+    }                               /* TODO */
 }
 
 void ui_message(const char *title, const char *fmt, ...) { MW_UNUSED(title); MW_UNUSED(fmt); /* TODO */ }
