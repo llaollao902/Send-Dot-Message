@@ -31,11 +31,15 @@ void settings_enc_cfg(mw_enc_cfg_t *c) {
     c -> volume = g_set.volume;
  }
 
-/* TODO: copy rate, tone_hz, sensitivity from g_set; initial_wpm = g_set.wpm */
 void settings_dec_cfg(mw_dec_cfg_t *c) { 
+    // initialize decoder configuration structure with default
+    // values and copy the relevant setings from g_set
     mw_dec_cfg_default(c);
-    c
- }
+    c -> rate = g_set.rate;
+    c -> tone_hz = g_set.tone_hz;
+    c -> sensitivity = g_set.sensitivity;
+    c -> initial_wpm = g_set.wpm;
+}
 
 /* TODO: the Settings screen: list the values with numbers, let the user pick one and
  * type a new value (validate the range), device pickers using mw_audio_device_info. */
