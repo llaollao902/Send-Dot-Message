@@ -46,7 +46,7 @@
 
 #define UNIT_MIN_SECONDS  0.010     /* fit range: 120 WPM ...                  */
 #define UNIT_MAX_SECONDS  0.500     /* ... down to 2.4 WPM                     */
-#define UNIT_GRID         160       /* log-spaced candidates for the unit      */
+#define UNIT_GRID         MW_DEC_UNIT_BINS  /* log-spaced candidates for the unit */
 #define FIT_OUTLIER       0.59      /* |log residual| beyond log(1.8) is ignored */
 #define FIT_PRIOR         0.5       /* weak pull towards the previous unit     */
 
@@ -156,13 +156,20 @@ static double fit_cost(const mw_decoder_t *d, double lu, double lprev)
 }
 
 /* Choose the unit that best explains the last runs (least squares on the logs). */
+/* The grid of candidate units: exp(lo + g*step) frames for g = 0..UNIT_GRID-1. */
+static void unit_grid(const mw_decoder_t *d, double *lo, double *step)
+{
+    *lo = log(UNIT_MIN_SECONDS / d->frame_sec);
+    *step = (log(UNIT_MAX_SECONDS / d->frame_sec) - *lo) / (UNIT_GRID - 1);
+}
+
 static void estimate_unit(mw_decoder_t *d)
 {
     static const double lk[3] = { 0.0, 1.0986122886681098, 1.9459101090932196 };
     const double lprev = log(d->unit);
-    const double lo = log(UNIT_MIN_SECONDS / d->frame_sec);
-    const double hi = log(UNIT_MAX_SECONDS / d->frame_sec);
-    const double step = (hi - lo) / (UNIT_GRID - 1);
+    double lo, step;
+    unit_grid(d, &lo, &step);
+    const double hi = lo + (UNIT_GRID - 1) * step;
 
     /* coarse: the best of a log-spaced grid (avoids local minima) */
     double best_lu = lprev, best_cost = fit_cost(d, lprev, lprev);
@@ -182,7 +189,23 @@ static void estimate_unit(mw_decoder_t *d)
         }
         if (br <= FIT_OUTLIER) { sum += d->run_log[i] - lk[bj]; weight += 1.0; }
     }
-    set_unit(d, exp(clampd(sum / weight, lo, hi)));
+    double lu = clampd(sum / weight, lo, hi);
+    set_unit(d, exp(lu));
+    d->unit_votes[lround((lu - lo) / step)]++;
+}
+
+/* The sender's typical speed: the median of every unit estimate so far, so a
+ * short stretch at another speed (or a wrong first guess) does not count. */
+static double typical_wpm(const mw_decoder_t *d)
+{
+    uint64_t total = 0, seen = 0;
+    for (int g = 0; g < UNIT_GRID; g++) total += d->unit_votes[g];
+    if (total == 0) return d->wpm;
+    int g = 0;
+    while (g < UNIT_GRID - 1 && (seen += d->unit_votes[g]) * 2 < total) g++;
+    double lo, step;
+    unit_grid(d, &lo, &step);
+    return 1.2 / (exp(lo + g * step) * d->frame_sec);
 }
 
 static void add_run(mw_decoder_t *d, int tone, uint64_t frames)
@@ -425,14 +448,14 @@ int mw_decode_samples(const int16_t *x, size_t n, const mw_dec_cfg_t *cfg,
     *text = NULL;
     if (!cfg_valid(cfg) || (!x && n > 0)) return MW_ERR_PARAM;
 
-    /* pass 1 learns the sender's typical unit ... */
+    /* pass 1 learns the sender's typical speed ... */
     mw_decoder_t *d = decode_pass(x, n, cfg);
     if (!d) return MW_ERR_MEMORY;
 
     /* ... pass 2 starts from it, so even the first letters are timed right */
     if (d->beeps > 0) {
         mw_dec_cfg_t c2 = *cfg;
-        c2.initial_wpm = clampd(d->wpm, WPM_GUESS_MIN, WPM_GUESS_MAX);
+        c2.initial_wpm = clampd(typical_wpm(d), WPM_GUESS_MIN, WPM_GUESS_MAX);
         mw_decoder_t *d2 = decode_pass(x, n, &c2);
         mw_decoder_free(d);
         if (!d2) return MW_ERR_MEMORY;

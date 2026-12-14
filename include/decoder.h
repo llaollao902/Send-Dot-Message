@@ -24,6 +24,7 @@ typedef struct { char pattern[12]; char ch; } mw_dec_letter_t;
 #define MW_DEC_HIST 24              /* runs used to estimate the sender's speed */
 #define MW_DEC_MAX_BEEPS 16         /* beeps kept for the letter being built    */
 #define MW_DEC_MAX_FRAME 1024       /* samples in 5 ms at the highest rate (192 kHz) */
+#define MW_DEC_UNIT_BINS 160        /* log-spaced unit values tried by the speed fit */
 
 typedef struct mw_decoder {
     /* ---- results the user interface reads ---------------------------------- */
@@ -78,6 +79,7 @@ typedef struct mw_decoder {
     double   run_log[MW_DEC_HIST];      /* log of each run length               */
     uint8_t  run_tone[MW_DEC_HIST];
     unsigned run_n, run_next;
+    uint32_t unit_votes[MW_DEC_UNIT_BINS]; /* every estimate so far, for the typical speed */
 
     /* the letter being built */
     uint32_t cur[MW_DEC_MAX_BEEPS];     /* beep lengths in frames               */
