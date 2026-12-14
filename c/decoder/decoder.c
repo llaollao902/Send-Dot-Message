@@ -285,6 +285,7 @@ static void beep_ended(mw_decoder_t *d, uint64_t end)
         d->state_start = d->gap_start;
         return;
     }
+    if (d->beep_max > d->peak) d->peak = d->beep_max;   /* a real beep sets the reference */
     if (d->beeps > 0)                           /* the silence before it (not the lead-in) */
         add_run(d, 0, d->state_start - d->gap_start);
     add_run(d, 1, len);
@@ -318,7 +319,6 @@ static void process_frame(mw_decoder_t *d)
     int candidate = dominance >= d->min_dominance && tone >= d->abs_floor
                  && tone >= d->noise_ratio * d->noise;
     d->peak *= d->peak_decay;
-    if (candidate && tone > d->peak) d->peak = tone;
     int on = candidate && tone >= PEAK_RATIO * d->peak;
 
     /* learn the background between beeps, and from a tone that never stops:
@@ -343,8 +343,10 @@ static void process_frame(mw_decoder_t *d)
             d->gap_start = d->state_start;
             d->state = 1;
             d->state_start = start;
+            d->beep_max = 0.0;
         }
     }
+    if (d->state && candidate && tone > d->beep_max) d->beep_max = tone;
     d->frame_no++;
 
     if (!d->state) check_gap(d);

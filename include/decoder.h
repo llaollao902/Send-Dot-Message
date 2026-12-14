@@ -60,6 +60,7 @@ typedef struct mw_decoder {
     double   min_dominance;             /* share of the frame energy at the pitch */
     double   noise_ratio;               /* tone must exceed noise * this        */
     double   peak, peak_decay;          /* loudest recent beep, decaying        */
+    double   beep_max;                  /* loudest frame of the beep in progress */
     double   noise;                     /* tone level between beeps             */
     double   level, level_decay;        /* decaying peak loudness (rms_dbfs)    */
 
