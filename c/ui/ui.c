@@ -85,10 +85,26 @@ int ui_yes_no(int row, const char *question, int default_yes) {
         if (k == 'y' || k == 'Y') return 1;
         if (k == 'n' || k == 'N') return 0;
         if (k == '\r' || k == '\n') return default_yes;
-    }                               /* TODO */
+    }                               
 }
 
-void ui_message(const char *title, const char *fmt, ...) { MW_UNUSED(title); MW_UNUSED(fmt); /* TODO */ }
+void ui_message(const char *title, const char *fmt, ...) {
+    // initialize char array to hold formatted message
+    char text[600];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    ui_clear();
+    ui_header(title);
+    char lines[12][128];
+    int n = 0;
+    ui_wrap(text, 70, lines, 12, &n);
+    for (int i = 0; i < n; i++) ui_line(8 + i, "  %s", lines[i]);
+    ui_line(9 + n, " Press any key to continue.");
+    term_flush();
+    ui_wait_key();
+}
 
 void ui_wrap(const char *text, int width, char lines[][128], int max_lines, int *count)
 {
