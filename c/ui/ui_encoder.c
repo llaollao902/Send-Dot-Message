@@ -58,6 +58,69 @@ static void play_samples(const int16_t *s, size_t n, uint32_t rate)
     mw_sleep_ms(500);
 }
 
+/* ---convert, display, save, and play Morse code--- */
+
+static void convert_and_offer(const char *text, const char *source)
+{
+    mw_enc_cfg_t cfg;
+    settings_enc_cfg(&cfg);
+    int16_t *pcm = NULL;
+    size_t n = 0;
+    mw_enc_report_t rep;
+    int rc = mw_encode_text(text, &cfg, &pcm, &n, &rep);
+    if (rc != MW_OK) {
+        if (rc == MW_ERR_EMPTY) {
+            char list[64] = "";
+            if (rep.skipped_list[0]) snprintf(list, sizeof list, " (%s)", rep.skipped_list);
+            ui_message("Encoder", "Nothing can be sent as Morse code%s.\nUse letters, digits, spaces or punctuation like . , ? ! ( ) : ; = + - / @ & \" '", list);
+        } else if (rc == MW_ERR_TOO_LARGE) {
+            ui_message("Encoder", "The message would take longer than 20 minutes to send.\nUse a shorter text or a higher speed (Settings).");
+        } else {
+            ui_message("Encoder", "Could not make the audio: %s", mw_strerror(rc));
+        }
+        free(rep.notation);
+        return;
+    }
+
+    ui_clear();
+    ui_header("Encoder > Result");
+    char preview[80];
+    size_t k = 0;
+    for (const char *p = text; *p && k < 60; p++) preview[k++] = (*p == '\n' || *p == '\r' || *p == '\t') ? ' ' : *p;
+    preview[k] = '\0';
+    ui_line(8, "  Source:   %s", source);
+    ui_line(9, "  Message:  %s%s", preview, strlen(text) > k ? "..." : "");
+    ui_line(11, "  Morse code:");
+    char lines[4][128];
+    int nl = 0;
+    ui_wrap(rep.notation, 68, lines, 4, &nl);
+    for (int i = 0; i < nl; i++) ui_line(12 + i, "    %s%s" , lines[i],
+                                         (i == 3 && strlen(rep.notation) > 4 * 60) ? " ..." : "");
+    ui_line(17, "  %zu beeps  |  %.1f seconds  |  %.1f WPM  |  %.0f Hz", rep.beeps, rep.seconds, cfg.wpm, cfg.tone_hz);
+    if (rep.skipped)
+        ui_line(18, "  Not sent (no Morse code for them): %zu character(s) %s" , rep.skipped, rep.skipped_list);
+
+    char def[64], name[400], prompt[200];
+    ui_timestamp_name("morse", "wav", def, sizeof def);
+    snprintf(prompt, sizeof prompt, "  Save as (Enter = %s): ", def);
+    ui_prompt(20, prompt, name, sizeof name);
+    if (!name[0]) snprintf(name, sizeof name, "%s", def);
+    if (!strchr(name, '.')) strncat(name, ".wav", sizeof name - strlen(name) - 1);
+    int wr = mw_wav_write(name, pcm, n, cfg.rate);
+    if (wr != MW_OK) {
+        ui_message("Encoder", "Could not write '%s': %s", name, mw_strerror(wr));
+    } else {
+        char abs[600];
+        ui_abs_path(name, abs, sizeof abs);
+        ui_line(20, "  Saved: %.200s", abs);
+        if (ui_yes_no(22, "  Play it through the speaker now?", 1)) play_samples(pcm, n, cfg.rate);
+    }
+    free(pcm);
+    free(rep.notation);
+}
+
+/* ---- Encoder menu ---------------------------------------------------------------------- */
+
 void ui_encoder(void) {
     for (;;) {
         ui_clear();
