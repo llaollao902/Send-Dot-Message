@@ -131,6 +131,38 @@ static void live_listen(void)
     free(cap);
 }
 
+/* ---- decoding a WAV file --------------------------------------------------------------- */
+
+static void show_result(const char *title, const mw_decoder_t *d, double hz, double seconds, const char *source)
+{
+    ui_clear();
+    int cols, rows;
+    term_get_size(&cols, &rows);
+    ui_header(title);
+    ui_line(8, "  Source:  %.70s", source);
+    ui_line(9, "  Audio:   %.1f s  |  beep pitch %.0f Hz  |  speed about %.1f WPM", seconds, hz, d->wpm);
+    ui_line(10, "  Found:   %u beeps  |  %u letters  |  %u words%s", d->beeps, d->letters, d->words,
+            d->unknown_letters ? "   (some patterns were not letters, shown as #)" : "");
+    ui_line(12, "  Decoded message");
+    draw_text(d->text, d->text_len, 13, rows - 5 < 16 ? 16 : rows - 5, cols);
+    ui_line(rows - 2, "  S = save the text to a file     any other key = back");
+    ui_footer("");
+    term_flush();
+    int k = ui_wait_key();
+    if (k == 's' || k == 'S') {
+        char name[80], abs[600];
+        ui_timestamp_name("morse_decoded", "txt", name, sizeof name);
+        FILE *f = fopen(name, "wb");
+        if (f && fwrite(d->text, 1, d->text_len, f) == d->text_len && fputc('\n', f) != EOF && fclose(f) == 0) {
+            ui_abs_path(name, abs, sizeof abs);
+            ui_message(title, "Text saved to:\n%s", abs);
+        } else {
+            if (f) fclose(f);
+            ui_message(title, "Could not write '%s'.", name);
+        }
+    }
+}
+
 void ui_decoder(void)
 {
     for (;;) {
