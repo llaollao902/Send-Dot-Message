@@ -11,6 +11,7 @@
 
 #define MW_DEC_MAX_TEXT 65536
 #define MW_DEC_LOG      12          /* recent letters kept for the live display */
+#define MW_DEC_MAX_BEEPS 16         /* beeps kept for the letter being built    */
 
 typedef struct {
     uint32_t rate;          /* sample rate of the audio that will be fed       */
@@ -19,10 +20,9 @@ typedef struct {
     double   initial_wpm;   /* first guess of the sender's speed               */
 } mw_dec_cfg_t;
 
-typedef struct { char pattern[12]; char ch; } mw_dec_letter_t;
+typedef struct { char pattern[MW_DEC_MAX_BEEPS + 1]; char ch; } mw_dec_letter_t;
 
 #define MW_DEC_HIST 24              /* runs used to estimate the sender's speed */
-#define MW_DEC_MAX_BEEPS 16         /* beeps kept for the letter being built    */
 #define MW_DEC_MAX_FRAME 1024       /* samples in 5 ms at the highest rate (192 kHz) */
 #define MW_DEC_UNIT_BINS 160        /* log-spaced unit values tried by the speed fit */
 
@@ -36,7 +36,7 @@ typedef struct mw_decoder {
     double   noise_dbfs;                /* background level between beeps       */
     double   unit_ms, wpm;              /* current estimate of the sender's speed */
     unsigned beeps, letters, unknown_letters, words;
-    char     partial[16];               /* dots/dashes of the letter in progress */
+    char     partial[MW_DEC_MAX_BEEPS + 1]; /* dots/dashes of the letter in progress */
     double   seconds_since_tone;        /* time since the last beep was heard   */
     double   seconds_fed;               /* audio processed so far               */
     mw_dec_letter_t log[MW_DEC_LOG];    /* the last letters, oldest first       */
