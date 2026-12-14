@@ -33,19 +33,10 @@
 
 section .text
 
-MW_GLOBAL mw_notation_to_runs
-MW_GLOBAL mw_runs_total_units
-
 ; size_t mw_notation_to_runs(const char *notation, mw_run_t *runs, size_t *beeps)
 ;   Returns the number of records written; *beeps (may be NULL) = number of beeps.
 ;   `runs` has room for 2 * strlen(notation) records.
-;
-;   Registers (only caller-saved ones, so nothing needs to be pushed):
-;     RDI = notation (read pointer)   RSI = runs (base, kept for indexing)
-;     RDX = beeps pointer             R8  = k, the index of the next record
-;     R9D = gap (units of the next silence)   R10D = have_beep
-;     R11 = number of beeps           EAX = current character   ECX = beep length
-mw_notation_to_runs:
+MW_FUNCTION mw_notation_to_runs
     MW_ENTER
     xor     r8d, r8d                    ; k = 0
     mov     r9d, 1                      ; gap = 1
@@ -109,8 +100,8 @@ mw_notation_to_runs:
 
 ; size_t mw_runs_total_units(const mw_run_t *runs, size_t n)
 ;   Sum of the `units` fields of n records.  Address of runs[i].units:
-;   [rdi + rcx*8 + 4]  (base + scaled index + displacement: indirect addressing)
-mw_runs_total_units:
+;   [edi + ecx*8 + 4]  (base + scaled index + displacement: indirect addressing)
+MW_FUNCTION mw_runs_total_units
     MW_ENTER
     xor     eax, eax                    ; total = 0
     xor     ecx, ecx                    ; i = 0

@@ -1,4 +1,4 @@
-# Assembly routines (NASM, x86-64)
+# Assembly routines (NASM, 32-bit x86)
 
 **Starter version:** the routines below are stubs with comments that describe what each must do.
 Each file is organised around topics of the CMSC 131 syllabus. The C code does the file handling,
@@ -15,14 +15,14 @@ menus and audio devices and calls these routines for the actual computation.
 | Number systems | `morse_table.asm` `mw_format_binary`, `mw_format_hex` | binary and hexadecimal text for the Morse chart screen (menu item 4) |
 | Numbers in assembly | `morse_table.asm` pack routines, `wavhdr.asm`, `synth.asm` | a pattern is a number (dot 0, dash 1, leading 1); WAV sizes with `lea`; Q15/Q16 fixed point |
 | Control structures | `text.asm` (while, if / else-if, break), `timeline.asm` (switch as a compare chain), every loop | each file shows the C equivalent in its comments |
-| Shift operations | `bits.asm` `mw_bits_push`, packers, `synth.asm` | `shl` pushes a bit into the history, `shl`/`or` builds the pattern number, `shr` indexes the sine table |
+| Shift operations | `bits.asm` `mw_bits_push`, packers, `synth.asm` | `shld` and `shl` shift the two history halves, `shl`/`or` builds the pattern number, `shr` indexes the sine table |
 | Boolean bitwise operations | `bits.asm`, `text.asm` flags, `morse_table.asm` | `and`/`or`/`xor`/`neg`: run length of equal bits, two yes/no flags in one register |
-| Bit operations | `bits.asm` `mw_bits_run_length` (`bsf`), `mw_bits_popcount` (parallel count), `morse_table.asm` `mw_unpack_pattern` (`bsr`, `bt`) | the decoder keeps the last 64 frames in one register |
+| Bit operations | `bits.asm` `mw_bits_run_length` (`bsf`), `mw_bits_popcount` (parallel count), `morse_table.asm` `mw_unpack_pattern` (`bsr`, `bt`) | the decoder represents the last 64 frames with two 32-bit halves |
 | Big and little endian | `wavhdr.asm` | WAV is little endian (a plain `mov` writes it); `bswap` helpers read and write big endian; `mw_endian_probe` checks the machine |
-| Indirect addressing | all array code, e.g. `mov edx, [rdi + rcx*8 + 4]` | base + scaled index + displacement |
+| Indirect addressing | all array code, e.g. `mov edx, [edi + ecx*8 + 4]` | base + scaled index + displacement |
 | The stack | `morse_table.asm` recursion, saved registers in every routine, `text.asm` keeps a pointer on the stack | `push`/`pop`, stack frames |
-| CALL / RET and calling conventions | `mw_abi.inc` | one source supports System V (Linux) and Microsoft x64 (Windows) |
-| Multi-module programs | 8 `.asm` files plus 9 C files | `text.asm` calls `mw_morse_pattern_i` in `morse_table.asm` through `extern` (you create that internal entry point) |
+| CALL / RET and calling conventions | `mw_abi.inc` | one source supports 32-bit cdecl on Linux and MinGW Windows |
+| Multi-module programs | `text.asm`, `morse_table.asm` | the encoder declares `extern MW_SYMBOL(mw_morse_pattern_i)` to call the Morse lookup |
 | Interfacing assembly with C | `include/asm_interface.h` | prototypes, struct layouts checked with `static_assert`, 24 exported routines |
 | Reentrant subprograms | all routines | no writable global state except the one-time table build (done by `main` before anything else) |
 | Recursive subprograms | `morse_table.asm` `mw_pack_pattern_rec`, used by `mw_morse_char` | non-tail recursion: the last symbol is handled after the recursive call returns |
@@ -61,13 +61,12 @@ costs one multiply per sample.
 
 ## Calling convention
 
-One source supports both Linux (System V) and Microsoft x64 (Windows). Every exported routine takes at
-most 4 integer/pointer arguments and returns an integer in RAX. `MW_ENTER` (in `mw_abi.inc`)
-moves the first four arguments to RDI, RSI, RDX, RCX on both ABIs (saving RDI/RSI on Windows
-where they are callee-saved); `MW_LEAVE` undoes it.
-A routine may clobber RAX, RCX, RDX, RSI, RDI, R8-R11 and XMM0-XMM5, and preserves RBX, RBP,
-R12-R15 and XMM6-XMM15.
+Linux and MinGW Windows both use 32-bit cdecl. The caller puts arguments on the stack from right to
+left and removes them after the call. After `MW_ENTER` sets up the frame, the first argument is at
+`[ebp+8]`, then each 32-bit slot is four bytes higher. A 64-bit argument takes two slots, low
+half first. `MW_LEAVE` restores the frame and returns.
 
-Routines that call each other inside assembly use *internal* entry points named `*_i`
-(`mw_morse_pattern_i`, `mw_pack_rec_i`, ...): arguments already in RDI, RSI, RDX, RCX on both systems,
-no C involved. The exported routine is only `MW_ENTER`, `call x_i`, `MW_LEAVE`.
+Preserve EBX, EBP, ESI and EDI. Integer and pointer results go in EAX. A 64-bit result uses EDX:EAX.
+`MW_FUNCTION` exports each symbol with the appropriate platform spelling. The encoder's
+`mw_morse_pattern_i` entry point uses cdecl as well. Helpers private to one module can use
+register arguments.

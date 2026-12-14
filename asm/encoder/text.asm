@@ -31,8 +31,9 @@
 ; HINTS
 ;   * Keep have_letter / word_gap as two bits of ONE register (boolean operations).
 ;   * You call another routine here, so keep your variables in callee-saved
-;     registers (RBX RBP R12-R15) and push/pop them.  Call the INTERNAL entry
-;     point mw_morse_pattern_i (declare it `extern`; it takes the character in EDI).
+;     registers (EBX, ESI, EDI) or stack locals. Save and restore any of those
+;     registers you use. Declare `extern MW_SYMBOL(mw_morse_pattern_i)` and
+;     call it with the character on the stack, using cdecl.
 ; =============================================================================
 
 %include "mw_abi.inc"
@@ -43,20 +44,10 @@ FLAG_GAP    equ 2               ; bit 1: white space seen since the last letter
 
 section .text
 
-extern mw_morse_pattern_i       ; morse_table.asm: EDI = char -> RAX = pattern or 0
-
-MW_GLOBAL mw_morse_encode_asm
-
 ; size_t mw_morse_encode_asm(const char *text, char *out, size_t cap, size_t *skipped)
-;   RDI = text   RSI = out   RDX = cap   RCX = skipped (may be NULL)
-;
-; Register plan (all callee-saved, because mw_morse_pattern_i is called in the loop):
-;   RBX = read pointer in text          RBP = write pointer in out
-;   R12 = last position the output may reach (start + cap - 1; room for the NUL)
-;   R13 = number of skipped characters  R14 = start of out (for the return value)
-;   R15 = flags (FLAG_LETTER, FLAG_GAP)
-;   [rsp] = the `skipped` pointer, kept on the stack
-mw_morse_encode_asm:
+;   After MW_ENTER: text at [ebp+8], out at [ebp+12], cap at [ebp+16],
+;   and skipped (may be NULL) at [ebp+20].
+MW_FUNCTION mw_morse_encode_asm
     MW_ENTER
     xor     eax, eax                    ; return value for the cap == 0 case
     test    rdx, rdx
