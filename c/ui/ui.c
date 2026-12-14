@@ -137,10 +137,11 @@ void ui_wrap(const char *text, int width, char lines[][128], int max_lines, int 
     *count = n;
 }
 
-void ui_timestamp_name(const char *prefix, const char *ext, char *out, size_t cap)
-{
-    MW_UNUSED(prefix); MW_UNUSED(ext);
-    if (cap) out[0] = '\0';                            /* TODO */
+void ui_timestamp_name(const char *prefix, const char *ext, char *out, size_t cap) {
+    time_t now = time(NULL);
+    char stamp[32];
+    strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", localtime(&now));
+    snprintf(out, cap, "%s%s", prefix, stamp);  
 }
 
 void ui_abs_path(const char *path, char *out, size_t cap)
