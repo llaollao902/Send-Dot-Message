@@ -8,13 +8,8 @@ jobs:
         runs-on: ubuntu-latest
         steps:
           - uses: actions/checkout@v7
-          - name: Install 32-bit x86 NASM toolchain
-            run: sudo apt-get update && sudo apt-get install -y build-essential gcc-multilib gcc-mingw-w64-i686 nasm
-          # PortAudio is optional, uncomment when it is implemented
-          # - name: Build PortAudio dependencies
-          #   run: |
-          #     sudo dpkg --add-architecture i386
-          #     portaudio19-dev:i386
+          - name: Install build dependencies
+            run: sudo apt-get update && sudo apt-get install -y build-essential gcc-multilib gcc-mingw-w64-i686 nasm pkg-config
           - name: Build and smoke-test 32-bit Linux
             run: |
               make check
