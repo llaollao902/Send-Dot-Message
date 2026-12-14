@@ -1,4 +1,4 @@
-/* wav.c -- reading and writing 16-bit PCM WAV files.   [STARTER]
+/* wav.c -- reading and writing 16-bit PCM WAV files.
  *
  * The 44-byte header is written by the assembly routine mw_wav_header
  * (asm/encoder/wavhdr.asm); fields are read with mw_load_le16 / mw_load_le32. */
