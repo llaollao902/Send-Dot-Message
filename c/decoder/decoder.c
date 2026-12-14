@@ -31,8 +31,22 @@
 /* ---- tuning (see docs/MORSE.md) ------------------------------------------ */
 #define FRAME_SECONDS     0.005     /* one on/off decision per 5 ms            */
 #define MIN_BEEP_SECONDS  0.015     /* shorter beeps are thrown away as noise  */
+#define CONFIRM_FRAMES    2         /* a change of state must last 10 ms       */
+#define PEAK_RATIO        0.45      /* a beep is >= 45 % of the loudest recent */
 #define PEAK_HALF_LIFE    3.0       /* seconds for the remembered peak to halve */
 #define LEVEL_HALF_LIFE   0.3       /* seconds, for the input level display    */
+#define NOISE_RISE        0.02      /* noise tracker: slow up ...              */
+#define NOISE_FALL        0.20      /* ... fast down                           */
+
+#define LETTER_GAP_UNITS  2.0       /* silence > 2u ends the letter            */
+#define WORD_GAP_UNITS    5.0       /* silence > 5u ends the word              */
+#define DASH_UNITS        2.0       /* beep >= 2u is a dash                    */
+
+#define UNIT_MIN_SECONDS  0.010     /* fit range: 120 WPM ...                  */
+#define UNIT_MAX_SECONDS  0.500     /* ... down to 2.4 WPM                     */
+#define UNIT_GRID         160       /* log-spaced candidates for the unit      */
+#define FIT_OUTLIER       0.59      /* |log residual| beyond log(1.8) is ignored */
+#define FIT_PRIOR         0.5       /* weak pull towards the previous unit     */
 
 #define WPM_GUESS_MIN     (MW_MIN_WPM / 2.0)
 #define WPM_GUESS_MAX     (MW_MAX_WPM * 2.0)
@@ -117,15 +131,253 @@ void mw_decoder_reset(mw_decoder_t *d)
     decoder_init(d, &c);
 }
 
-/* TODO: append samples to the current frame; every time a frame is full, run
- * STAGE 1 on it.  Blocks of ANY size must give the same result. */
-void mw_decoder_feed(mw_decoder_t *d, const int16_t *samples, size_t n)
+/* ======================================================================== */
+/*  STAGE 2 -- timing, letters and words                                    */
+/* ======================================================================== */
+
+/* Robust cost of explaining every recent run with unit exp(lu). */
+static double fit_cost(const mw_decoder_t *d, double lu, double lprev)
 {
-    MW_UNUSED(d); MW_UNUSED(samples); MW_UNUSED(n);
+    static const double lk[3] = { 0.0, 1.0986122886681098, 1.9459101090932196 }; /* log 1,3,7 */
+    double cost = FIT_PRIOR * (lu - lprev) * (lu - lprev);
+    for (unsigned i = 0; i < d->run_n; i++) {
+        int nk = d->run_tone[i] ? 2 : 3;                /* beeps 1u/3u, silences 1u/3u/7u */
+        double best = INFINITY;
+        for (int j = 0; j < nk; j++) {
+            double r = fabs(d->run_log[i] - lk[j] - lu);
+            if (r < best) best = r;
+        }
+        if (best > FIT_OUTLIER) best = FIT_OUTLIER;
+        cost += best * best;
+    }
+    return cost;
 }
 
-/* TODO: end of input: close a beep still in progress and emit the last letter */
-void mw_decoder_finish(mw_decoder_t *d) { MW_UNUSED(d); }
+/* Choose the unit that best explains the last runs (least squares on the logs). */
+static void estimate_unit(mw_decoder_t *d)
+{
+    static const double lk[3] = { 0.0, 1.0986122886681098, 1.9459101090932196 };
+    const double lprev = log(d->unit);
+    const double lo = log(UNIT_MIN_SECONDS / d->frame_sec);
+    const double hi = log(UNIT_MAX_SECONDS / d->frame_sec);
+    const double step = (hi - lo) / (UNIT_GRID - 1);
+
+    /* coarse: the best of a log-spaced grid (avoids local minima) */
+    double best_lu = lprev, best_cost = fit_cost(d, lprev, lprev);
+    for (int g = 0; g < UNIT_GRID; g++) {
+        double lu = lo + g * step, cost = fit_cost(d, lu, lprev);
+        if (cost < best_cost) { best_cost = cost; best_lu = lu; }
+    }
+
+    /* fine: with each run matched to 1, 3 or 7 units, the least-squares unit */
+    double sum = FIT_PRIOR * lprev, weight = FIT_PRIOR;
+    for (unsigned i = 0; i < d->run_n; i++) {
+        int nk = d->run_tone[i] ? 2 : 3, bj = 0;
+        double br = INFINITY;
+        for (int j = 0; j < nk; j++) {
+            double r = fabs(d->run_log[i] - lk[j] - best_lu);
+            if (r < br) { br = r; bj = j; }
+        }
+        if (br <= FIT_OUTLIER) { sum += d->run_log[i] - lk[bj]; weight += 1.0; }
+    }
+    set_unit(d, exp(clampd(sum / weight, lo, hi)));
+}
+
+static void add_run(mw_decoder_t *d, int tone, uint64_t frames)
+{
+    d->run_log[d->run_next] = log((double)frames);
+    d->run_tone[d->run_next] = (uint8_t)tone;
+    d->run_next = (d->run_next + 1) % MW_DEC_HIST;
+    if (d->run_n < MW_DEC_HIST) d->run_n++;
+    estimate_unit(d);
+}
+
+static uint32_t dash_threshold(const mw_decoder_t *d)
+{
+    double t = ceil(DASH_UNITS * d->unit);
+    return t < 1.0 ? 1u : (uint32_t)t;
+}
+
+/* Copies the first len symbols of a pattern into dst (cap bytes), NUL-terminated. */
+static void copy_pattern(char *dst, size_t cap, const char *pat, size_t len)
+{
+    if (len > cap - 1) len = cap - 1;
+    memcpy(dst, pat, len);
+    dst[len] = '\0';
+}
+
+static void update_partial(mw_decoder_t *d)
+{
+    char pat[MW_DEC_MAX_BEEPS + 1];
+    mw_beeps_to_pattern(d->cur, d->cur_n, dash_threshold(d), pat);
+    copy_pattern(d->partial, sizeof d->partial, pat, d->cur_n);
+}
+
+static void append_char(mw_decoder_t *d, char ch)
+{
+    if (d->text_len + 1 >= MW_DEC_MAX_TEXT) return;
+    d->text[d->text_len++] = ch;
+    d->text[d->text_len] = '\0';
+}
+
+static void add_beep(mw_decoder_t *d, uint64_t frames)
+{
+    d->beeps++;
+    if (d->cur_n < MW_DEC_MAX_BEEPS)
+        d->cur[d->cur_n++] = frames > UINT32_MAX ? UINT32_MAX : (uint32_t)frames;
+    else
+        d->cur_overflow = 1;
+    update_partial(d);
+}
+
+/* The silence after the beeps is long enough: turn them into a character. */
+static void emit_letter(mw_decoder_t *d)
+{
+    if (d->cur_n == 0) return;
+
+    char pat[MW_DEC_MAX_BEEPS + 1];
+    mw_beeps_to_pattern(d->cur, d->cur_n, dash_threshold(d), pat);
+    int ch = d->cur_overflow ? 0 : mw_morse_char(pat, d->cur_n);
+    if (!ch) { ch = MW_UNKNOWN_CHAR; d->unknown_letters++; }
+
+    if (d->text_len == 0 || d->text[d->text_len - 1] == ' ') d->words++;
+    append_char(d, (char)ch);
+    d->letters++;
+
+    if (d->log_count == MW_DEC_LOG) {
+        memmove(d->log, d->log + 1, (MW_DEC_LOG - 1) * sizeof d->log[0]);
+        d->log_count--;
+    }
+    mw_dec_letter_t *e = &d->log[d->log_count++];
+    copy_pattern(e->pattern, sizeof e->pattern, pat, d->cur_n);
+    e->ch = (char)ch;
+
+    d->cur_n = 0;
+    d->cur_overflow = 0;
+    d->partial[0] = '\0';
+}
+
+/* Called on every silent frame: end the letter or the word as soon as the
+ * pause is long enough, so live decoding does not wait for the next beep. */
+static void check_gap(mw_decoder_t *d)
+{
+    double gap = (double)(d->frame_no - d->state_start);
+    if (gap > LETTER_GAP_UNITS * d->unit) emit_letter(d);
+    if (gap > WORD_GAP_UNITS * d->unit && d->text_len > 0 && d->text[d->text_len - 1] != ' ')
+        append_char(d, ' ');
+}
+
+/* A beep that started at `start` ended at frame `end` (exclusive). */
+static void beep_ended(mw_decoder_t *d, uint64_t end)
+{
+    uint64_t len = end - d->state_start;
+    if (len < d->min_beep) {                    /* a click: as if it never happened */
+        d->state = 0;
+        d->state_start = d->gap_start;
+        return;
+    }
+    if (d->beeps > 0)                           /* the silence before it (not the lead-in) */
+        add_run(d, 0, d->state_start - d->gap_start);
+    add_run(d, 1, len);
+    add_beep(d, len);
+    d->state = 0;
+    d->state_start = end;
+    d->last_tone_end = end;
+}
+
+/* ======================================================================== */
+/*  STAGE 1 -- one frame: beep or not                                       */
+/* ======================================================================== */
+
+static void process_frame(mw_decoder_t *d)
+{
+    const double n = d->frame_len;
+    double power = 0.0;
+    uint64_t st[2];
+    mw_goertzel_power(d->frame, d->frame_len, &d->coeff, &power);
+    mw_signal_stats(d->frame, d->frame_len, st);
+
+    /* a sine of amplitude A gives power (A*n/2)^2 and energy A^2*n/2 */
+    const double energy = (double)st[0];
+    const double tone = 2.0 * sqrt(power) / n;
+    const double dominance = energy > 0.0 ? (2.0 * power / n) / energy : 0.0;
+
+    d->level = fmax(sqrt(energy / n), d->level * d->level_decay);
+    d->rms_dbfs = mw_amp_to_dbfs(d->level);
+    d->tone_dbfs = mw_amp_to_dbfs(tone);
+
+    int candidate = dominance >= d->min_dominance && tone >= d->abs_floor
+                 && tone >= d->noise_ratio * d->noise;
+    d->peak *= d->peak_decay;
+    if (candidate && tone > d->peak) d->peak = tone;
+    int on = candidate && tone >= PEAK_RATIO * d->peak;
+
+    if (!on && !d->state) {                     /* learn the background between beeps */
+        double a = tone > d->noise ? NOISE_RISE : NOISE_FALL;
+        d->noise += a * (tone - d->noise);
+    }
+    d->noise_dbfs = mw_amp_to_dbfs(d->noise);
+
+    /* debounce: the newest CONFIRM_FRAMES frames must agree */
+    d->hist = mw_bits_push(d->hist, (uint32_t)on);
+    uint32_t run = mw_bits_run_length(d->hist);
+    if ((int)(d->hist & 1) != d->state && run >= CONFIRM_FRAMES) {
+        uint64_t start = d->frame_no + 1 - run;  /* first frame of the new run */
+        if (d->state) {
+            beep_ended(d, start);
+        } else {
+            d->gap_start = d->state_start;
+            d->state = 1;
+            d->state_start = start;
+        }
+    }
+    d->frame_no++;
+
+    if (!d->state) check_gap(d);
+    d->tone_on = d->state;
+}
+
+/* Time-dependent read-outs for the user interface. */
+static void update_clock(mw_decoder_t *d)
+{
+    d->seconds_fed = (double)d->samples_fed / d->rate;
+    if (d->state)
+        d->seconds_since_tone = 0.0;
+    else if (d->beeps == 0)
+        d->seconds_since_tone = d->seconds_fed;
+    else
+        d->seconds_since_tone = (double)(d->frame_no - d->last_tone_end) * d->frame_sec;
+}
+
+void mw_decoder_feed(mw_decoder_t *d, const int16_t *samples, size_t n)
+{
+    if (!d || !samples) return;
+    while (n > 0) {
+        size_t room = d->frame_len - d->frame_fill;
+        size_t take = n < room ? n : room;
+        memcpy(d->frame + d->frame_fill, samples, take * sizeof *samples);
+        d->frame_fill += (uint32_t)take;
+        d->samples_fed += take;
+        samples += take;
+        n -= take;
+        if (d->frame_fill == d->frame_len) {
+            process_frame(d);
+            d->frame_fill = 0;
+        }
+    }
+    update_clock(d);
+}
+
+void mw_decoder_finish(mw_decoder_t *d)
+{
+    if (!d) return;
+    if (d->state) beep_ended(d, d->frame_no);
+    emit_letter(d);
+    while (d->text_len > 0 && d->text[d->text_len - 1] == ' ')
+        d->text[--d->text_len] = '\0';
+    d->tone_on = 0;
+    update_clock(d);
+}
 
 /* TODO: decode a whole recording.  Run it twice: pass 1 learns the typical unit,
  * pass 2 starts from it.  *text is malloc'd; hand back the decoder in
