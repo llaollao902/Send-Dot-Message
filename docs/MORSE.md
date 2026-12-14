@@ -49,7 +49,8 @@ file and the live microphone. Audio can arrive in blocks of any size.
    * it stands out at least 3x over the background level at that pitch, which the decoder
      learns between beeps.
    A change of state must last 2 frames (10 ms), and a beep shorter than 15 ms is thrown away as
-   noise.
+   noise. A tone that lasts longer than 7u and 1 s is not Morse: the decoder learns it as
+   background (a hum or carrier at the pitch) and drops it.
 3. **Runs.** Consecutive frames become runs: *beep of N frames*, *silence of N frames*.
 4. **Speed.** The speed of the sender is not assumed. After every run the decoder looks at the
    last 24 runs and chooses the unit length `u` that best explains them: beeps close to 1u or 3u,
