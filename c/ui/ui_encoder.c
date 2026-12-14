@@ -140,6 +140,20 @@ static void mode_file(void)
     free(text);
 }
 
+static void mode_typed(void)
+{
+    ui_clear();
+    ui_header("Encoder > Type a message");
+    ui_line(8, "  Type your message and press Enter (letters, digits and punctuation).");
+    static char text[MAX_TYPED];
+    ui_footer("Press Enter without typing anything to go back");
+    ui_prompt(10, "  Message: ", text, sizeof text);
+    if (!text[0]) return;
+    char src[80];
+    snprintf(src, sizeof src, "typed message (%zu characters)", strlen(text));
+    convert_and_offer(text, src);
+}
+
 /* ---- Encoder menu ---------------------------------------------------------------------- */
 
 void ui_encoder(void) {
