@@ -194,7 +194,7 @@ static void draw_main(void) {
 void ui_main(void)
 {
     char err[200];
-    mw_audio_init(err, sizeof err);              /* quietly; screens report problems themselves */
+    mw_audio_init(err, sizeof err);              // screens report problems themselves
     for (;;) {
         ui_clear();
         draw_main();
