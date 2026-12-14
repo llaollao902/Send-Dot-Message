@@ -37,6 +37,8 @@
 #define LEVEL_HALF_LIFE   0.3       /* seconds, for the input level display    */
 #define NOISE_RISE        0.02      /* noise tracker: slow up ...              */
 #define NOISE_FALL        0.20      /* ... fast down                           */
+#define CARRIER_UNITS     7.0       /* a "beep" longer than 7u ...             */
+#define CARRIER_SECONDS   1.0       /* ... and 1 s is a steady tone, not Morse */
 
 #define LETTER_GAP_UNITS  2.0       /* silence > 2u ends the letter            */
 #define WORD_GAP_UNITS    5.0       /* silence > 5u ends the word              */
@@ -267,11 +269,18 @@ static void check_gap(mw_decoder_t *d)
         append_char(d, ' ');
 }
 
+/* Longest run that can still be a Morse beep (frames). */
+static double carrier_frames(const mw_decoder_t *d)
+{
+    return fmax(CARRIER_UNITS * d->unit, CARRIER_SECONDS / d->frame_sec);
+}
+
 /* A beep that started at `start` ended at frame `end` (exclusive). */
 static void beep_ended(mw_decoder_t *d, uint64_t end)
 {
     uint64_t len = end - d->state_start;
-    if (len < d->min_beep) {                    /* a click: as if it never happened */
+    if (len < d->min_beep || len > carrier_frames(d)) {
+        /* a click or a steady tone: as if it never happened */
         d->state = 0;
         d->state_start = d->gap_start;
         return;
@@ -312,7 +321,12 @@ static void process_frame(mw_decoder_t *d)
     if (candidate && tone > d->peak) d->peak = tone;
     int on = candidate && tone >= PEAK_RATIO * d->peak;
 
-    if (!on && !d->state) {                     /* learn the background between beeps */
+    /* learn the background between beeps, and from a tone that never stops:
+     * a hum or carrier at the pitch must not hold the decoder in one endless beep */
+    if (d->frame_no == 0) {
+        d->noise = tone;
+    } else if ((!on && !d->state)
+               || (d->state && (double)(d->frame_no - d->state_start) > carrier_frames(d))) {
         double a = tone > d->noise ? NOISE_RISE : NOISE_FALL;
         d->noise += a * (tone - d->noise);
     }
