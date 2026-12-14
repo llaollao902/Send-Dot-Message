@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <ctype.h>
 #ifdef _WIN32
 #  include <stdlib.h>
 #else
@@ -68,6 +69,24 @@ int  ui_wait_key(void) {
         int k = term_poll_key();
         if (k >= 0) return k;
         mw_sleep_ms(15);
+    }
+}
+
+static void strip_quotes(char *buf) {
+    char *start = buf;
+    while (*start && isspace((unsigned char)*start)) start++;
+
+    char *end = start + strlen(start);
+    while (end > start && isspace((unsigned char)end[-1])) end--;
+    *end = '\0';
+
+    if (start != buf) memmove(buf, start, (size_t)(end - start) + 1);
+
+    size_t len = strlen(buf);
+    if (len >= 2 && ((buf[0] == '"' && buf[len - 1] == '"') ||
+                     (buf[0] == '\'' && buf[len - 1] == '\''))) {
+        memmove(buf, buf + 1, len - 1);
+        buf[len - 2] = '\0';
     }
 }
 
@@ -140,8 +159,8 @@ void ui_wrap(const char *text, int width, char lines[][128], int max_lines, int 
 void ui_timestamp_name(const char *prefix, const char *ext, char *out, size_t cap) {
     time_t now = time(NULL);
     char stamp[32];
-    strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", localtime(&now));
-    snprintf(out, cap, "%s%s", prefix, stamp);  
+    strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", localtime(&now));
+    snprintf(out, cap, "%s_%s.%s", prefix, stamp, ext);
 }
 
 void ui_abs_path(const char *path, char *out, size_t cap) {
