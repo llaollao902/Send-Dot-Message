@@ -379,15 +379,48 @@ void mw_decoder_finish(mw_decoder_t *d)
     update_clock(d);
 }
 
-/* TODO: decode a whole recording.  Run it twice: pass 1 learns the typical unit,
- * pass 2 starts from it.  *text is malloc'd; hand back the decoder in
- * *final_state if the caller wants it (else free it). */
+/* ======================================================================== */
+/*  whole recordings                                                        */
+/* ======================================================================== */
+
+static mw_decoder_t *decode_pass(const int16_t *x, size_t n, const mw_dec_cfg_t *cfg)
+{
+    mw_decoder_t *d = mw_decoder_new(cfg);
+    if (!d) return NULL;
+    mw_decoder_feed(d, x, n);
+    mw_decoder_finish(d);
+    return d;
+}
+
 int mw_decode_samples(const int16_t *x, size_t n, const mw_dec_cfg_t *cfg,
                       char **text, mw_decoder_t **final_state)
 {
-    MW_UNUSED(x); MW_UNUSED(n); MW_UNUSED(cfg); MW_UNUSED(final_state);
+    if (final_state) *final_state = NULL;
+    if (!text) return MW_ERR_PARAM;
     *text = NULL;
-    return MW_ERR_PARAM;
+    if (!cfg_valid(cfg) || (!x && n > 0)) return MW_ERR_PARAM;
+
+    /* pass 1 learns the sender's typical unit ... */
+    mw_decoder_t *d = decode_pass(x, n, cfg);
+    if (!d) return MW_ERR_MEMORY;
+
+    /* ... pass 2 starts from it, so even the first letters are timed right */
+    if (d->beeps > 0) {
+        mw_dec_cfg_t c2 = *cfg;
+        c2.initial_wpm = clampd(d->wpm, WPM_GUESS_MIN, WPM_GUESS_MAX);
+        mw_decoder_t *d2 = decode_pass(x, n, &c2);
+        mw_decoder_free(d);
+        if (!d2) return MW_ERR_MEMORY;
+        d = d2;
+    }
+
+    *text = malloc(d->text_len + 1);
+    if (!*text) { mw_decoder_free(d); return MW_ERR_MEMORY; }
+    memcpy(*text, d->text, d->text_len + 1);
+
+    if (final_state) *final_state = d;
+    else mw_decoder_free(d);
+    return MW_OK;
 }
 
 /* TODO: scan 300..2500 Hz (e.g. every 10 Hz) with mw_goertzel_power over a
