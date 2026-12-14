@@ -423,10 +423,76 @@ int mw_decode_samples(const int16_t *x, size_t n, const mw_dec_cfg_t *cfg,
     return MW_OK;
 }
 
-/* TODO: scan 300..2500 Hz (e.g. every 10 Hz) with mw_goertzel_power over a
- * recording and return the strongest frequency, or 0 if there is no signal. */
+/* ======================================================================== */
+/*  pitch detection                                                         */
+/* ======================================================================== */
+
+#define SCAN_STEP_HZ    10.0
+#define SCAN_BLOCK_SEC  0.020       /* 20 ms blocks: ~50 Hz wide, finer than the step */
+#define SCAN_MAX_BLOCKS 400         /* enough to find the pitch of a long file */
+#define SCAN_MIN_RMS    30.0        /* about -61 dBFS: quieter is "no signal"  */
+#define SCAN_MIN_SHARE  0.01        /* tone share of the energy (noise ~ 0.002) */
+
 double mw_detect_tone_hz(const int16_t *x, size_t n, uint32_t rate)
 {
-    MW_UNUSED(x); MW_UNUSED(n); MW_UNUSED(rate);
-    return 0.0;
+    if (!x || n == 0 || rate == 0) return 0.0;
+
+    size_t block = (size_t)lround(rate * SCAN_BLOCK_SEC);
+    if (block == 0 || block > n) block = n;
+    size_t nblocks = n / block;
+
+    /* only the loud blocks (the beeps) are scanned */
+    double *energy = malloc(nblocks * sizeof *energy);
+    if (!energy) return 0.0;
+    double emax = 0.0;
+    for (size_t b = 0; b < nblocks; b++) {
+        uint64_t st[2];
+        mw_signal_stats(x + b * block, block, st);
+        energy[b] = (double)st[0];
+        if (energy[b] > emax) emax = energy[b];
+    }
+    if (sqrt(emax / block) < SCAN_MIN_RMS) { free(energy); return 0.0; }
+
+    size_t loud = 0;
+    for (size_t b = 0; b < nblocks; b++) loud += energy[b] >= 0.1 * emax;
+    size_t stride = (loud + SCAN_MAX_BLOCKS - 1) / SCAN_MAX_BLOCKS;
+
+    double total = 0.0;
+    size_t *pick = malloc((loud / stride + 1) * sizeof *pick), npick = 0, seen = 0;
+    if (!pick) { free(energy); return 0.0; }
+    for (size_t b = 0; b < nblocks; b++) {
+        if (energy[b] < 0.1 * emax) continue;
+        if (seen++ % stride == 0) { pick[npick++] = b; total += energy[b]; }
+    }
+    free(energy);
+
+    int nsteps = (int)((MW_MAX_TONE_HZ - MW_MIN_TONE_HZ) / SCAN_STEP_HZ) + 1;
+    double *pw = calloc((size_t)nsteps, sizeof *pw);
+    if (!pw) { free(pick); return 0.0; }
+    int best = -1;
+    for (int i = 0; i < nsteps; i++) {
+        double hz = MW_MIN_TONE_HZ + i * SCAN_STEP_HZ;
+        if (hz >= rate / 2.0) break;
+        double c = 2.0 * cos(2.0 * M_PI * hz / rate);
+        for (size_t k = 0; k < npick; k++) {
+            double p = 0.0;
+            mw_goertzel_power(x + pick[k] * block, (uint32_t)block, &c, &p);
+            pw[i] += p;
+        }
+        if (best < 0 || pw[i] > pw[best]) best = i;
+    }
+    free(pick);
+
+    double hz = 0.0;
+    if (best >= 0 && total > 0.0 && (2.0 * pw[best] / block) / total >= SCAN_MIN_SHARE) {
+        hz = MW_MIN_TONE_HZ + best * SCAN_STEP_HZ;
+        /* parabola through the neighbours for a finer answer than the step */
+        if (best > 0 && best + 1 < nsteps && pw[best + 1] > 0.0) {
+            double a = pw[best - 1], b = pw[best], c = pw[best + 1];
+            double den = a - 2.0 * b + c;
+            if (den < 0.0) hz += 0.5 * (a - c) / den * SCAN_STEP_HZ;
+        }
+    }
+    free(pw);
+    return hz;
 }
