@@ -119,6 +119,27 @@ static void convert_and_offer(const char *text, const char *source)
     free(rep.notation);
 }
 
+static void mode_file(void)
+{
+    ui_clear();
+    ui_header("Encoder > Text file");
+    ui_line(8, "  Type the path of a text file (.txt). Drag the file into this window to paste its path.");
+    char path[600];
+    ui_footer("Press Enter without typing anything to go back");
+    ui_prompt(10, "  File: ", path, sizeof path);
+    if (!path[0]) return;
+    char *text = NULL;
+    int rc = mw_load_text_file(path, &text);
+    if (rc != MW_OK) {
+        ui_message("Encoder", "Cannot read '%s': %s", path, mw_strerror(rc));
+        return;
+    }
+    char src[700];
+    snprintf(src, sizeof src, "file %.80s (%zu characters)", path, strlen(text));
+    convert_and_offer(text, src);
+    free(text);
+}
+
 /* ---- Encoder menu ---------------------------------------------------------------------- */
 
 void ui_encoder(void) {
