@@ -144,13 +144,47 @@ void ui_timestamp_name(const char *prefix, const char *ext, char *out, size_t ca
     snprintf(out, cap, "%s%s", prefix, stamp);  
 }
 
-void ui_abs_path(const char *path, char *out, size_t cap)
-{
-    if (cap) { strncpy(out, path, cap - 1); out[cap - 1] = '\0'; }   /* TODO: full path */
+void ui_abs_path(const char *path, char *out, size_t cap) {
+#ifdef _WIN32
+    char full[1024];
+    if (_fullpath(full, path, sizeof full)) { snprintf(out, cap, "%s", full); return; }
+#else
+    char full[PATH_MAX];
+    if (realpath(path, full)) { snprintf(out, cap, "%s", full); return; }
+#endif
+    snprintf(out, cap, "%s", path);
+}
+
+/*----- main menu -----------------------------------------------------------------*/
+
+
+// Draw the main menu on the screen.  The caller should call term_flush() after this.
+static void draw_main(void) {
+    ui_header("Main menu");
+    ui_line(8,  "   [1]  Encoder       text -> Morse beeps");
+    ui_line(10, "   [2]  Decoder       Morse beeps -> text");
+    ui_line(12, "   [3]  Settings");
+    ui_line(14, "   [4]  Morse chart");
+    ui_line(16, "   [5]  Exit");
+    if (!mw_audio_available())
+        ui_line(18, "   No PortAudio in this build: only .wav files work (no speaker or microphone).");
+    ui_footer("Press 1, 2, 3, 4 or 5");
+    term_flush();
 }
 
 void ui_main(void)
 {
-    /* TODO: the menu loop described above */
-    printf("MorseWave starter: the main menu is not written yet (c/ui/ui.c).\n");
+    char err[200];
+    mw_audio_init(err, sizeof err);              /* quietly; screens report problems themselves */
+    for (;;) {
+        ui_clear();
+        draw_main();
+        int k = ui_wait_key();
+        if (k == '1' || k == 'e' || k == 'E') ui_encoder();
+        else if (k == '2' || k == 'd' || k == 'D') ui_decoder();
+        else if (k == '3' || k == 's' || k == 'S') ui_settings();
+        else if (k == '4' || k == 'c' || k == 'C') ui_chart();
+        else if (k == '5' || k == 'q' || k == 'Q' || k == 'x' || k == 'X') break;
+    }
+    mw_audio_terminate();
 }
