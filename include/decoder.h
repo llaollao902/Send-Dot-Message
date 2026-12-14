@@ -21,7 +21,9 @@ typedef struct {
 
 typedef struct { char pattern[12]; char ch; } mw_dec_letter_t;
 
-#define MW_DEC_HIST 24
+#define MW_DEC_HIST 24              /* runs used to estimate the sender's speed */
+#define MW_DEC_MAX_BEEPS 16         /* beeps kept for the letter being built    */
+#define MW_DEC_MAX_FRAME 1024       /* samples in 5 ms at the highest rate (192 kHz) */
 
 typedef struct mw_decoder {
     /* ---- results the user interface reads ---------------------------------- */
@@ -40,15 +42,46 @@ typedef struct mw_decoder {
     int      log_count;
 
     /* ---- internal state ------------------------------------------------------
-     * TODO: add what YOUR decoder needs.  The finished project keeps:
-     *   - the audio of the current 5 ms frame (frame buffer + fill count)
-     *   - a 64-bit history of on/off frames (bit 0 = newest)      <- bit operations
-     *   - the current sender-speed estimate ("unit", in frames)
-     *   - the beep lengths of the letter being built (uint32_t cur[16], cur_n)
-     *   - loudness trackers (peak, noise floor) for the beep on/off decision
      * See docs/MORSE.md for the algorithm. */
+    mw_dec_cfg_t cfg;                   /* settings it was created with         */
     uint32_t rate;
     double   tone_hz;
+
+    /* framing: 5 ms of audio at a time */
+    double   coeff;                     /* Goertzel 2*cos(2*pi*tone/rate)       */
+    uint32_t frame_len;                 /* samples per frame                    */
+    uint32_t frame_fill;
+    int16_t  frame[MW_DEC_MAX_FRAME];
+    double   frame_sec;                 /* exact length of one frame            */
+    uint64_t samples_fed;
+
+    /* beep or not (amplitudes in sample units, 32768 = full scale) */
+    double   abs_floor;                 /* quietest tone accepted               */
+    double   min_dominance;             /* share of the frame energy at the pitch */
+    double   noise_ratio;               /* tone must exceed noise * this        */
+    double   peak, peak_decay;          /* loudest recent beep, decaying        */
+    double   noise;                     /* tone level between beeps             */
+    double   level, level_decay;        /* decaying peak loudness (rms_dbfs)    */
+
+    /* runs of on/off frames */
+    uint64_t hist;                      /* on/off frames, bit 0 = newest        */
+    int      state;                     /* confirmed: 1 = beep, 0 = silence     */
+    uint64_t frame_no;                  /* frames processed                     */
+    uint64_t state_start;               /* first frame of the current run       */
+    uint64_t gap_start;                 /* first frame of the silence before it */
+    uint64_t last_tone_end;
+    uint32_t min_beep;                  /* shorter beeps are noise (frames)     */
+
+    /* timing: the sender's unit, fitted on the recent runs */
+    double   unit;                      /* frames                               */
+    double   run_log[MW_DEC_HIST];      /* log of each run length               */
+    uint8_t  run_tone[MW_DEC_HIST];
+    unsigned run_n, run_next;
+
+    /* the letter being built */
+    uint32_t cur[MW_DEC_MAX_BEEPS];     /* beep lengths in frames               */
+    unsigned cur_n;
+    int      cur_overflow;
 } mw_decoder_t;
 
 void mw_dec_cfg_default(mw_dec_cfg_t *c);
