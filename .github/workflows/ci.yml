@@ -9,8 +9,12 @@ jobs:
         steps:
           - uses: actions/checkout@v7
           - name: Install build dependencies
+            run: sudo apt-get update && sudo apt-get install -y build-essential gcc-multilib nasm
+          - name: Build and smoke-test 32-bit Linux
             run: |
-              sudo apt-get update
-              sudo apt-get install -y build-essential nasm portaudio19-dev pkg-config
-          - name: Build and check
-            run: make check
+              make check
+              file morsewave | grep -F 'ELF 32-bit'
+          - name: Cross-build 32-bit Windows
+            run: |
+              make CC=i686-w64-mingw32-gcc
+              file morsewave.exe | grep -F 'PE32 executable'

@@ -23,22 +23,17 @@
 ;     36    4   "data"
 ;     40    4   data bytes = nsamples * 2
 ;
+; Hint: a NASM character constant such as  mov dword [edi], 'RIFF'  puts the first
+; letter in the lowest byte - the same order as the file.
+; =============================================================================
 
 %include "mw_abi.inc"
 
 section .text
 
-MW_GLOBAL mw_wav_header
-MW_GLOBAL mw_load_le16
-MW_GLOBAL mw_load_le32
-MW_GLOBAL mw_load_be32
-MW_GLOBAL mw_store_be32
-MW_GLOBAL mw_bswap32
-MW_GLOBAL mw_endian_probe
-
 ; size_t mw_wav_header(uint8_t *out, uint32_t nsamples, uint32_t rate)
 ;   Write the 44 bytes above to out.  Returns 44.
-mw_wav_header:
+MW_FUNCTION mw_wav_header
     MW_ENTER
 
     mov     eax, esi                    ; eax = nsamples
@@ -65,7 +60,7 @@ mw_wav_header:
     MW_LEAVE
 
 ; uint32_t mw_load_le16(const uint8_t *p)   p[0] is the LOW byte, p[1] the high byte
-mw_load_le16:
+MW_FUNCTION mw_load_le16
     MW_ENTER
 
     movzx   eax, word[rdi]              ; 16-bit little endian
@@ -73,7 +68,7 @@ mw_load_le16:
     MW_LEAVE
 
 ; uint32_t mw_load_le32(const uint8_t *p)   p[0] lowest ... p[3] highest
-mw_load_le32:
+MW_FUNCTION mw_load_le32
     MW_ENTER
 
     mov     eax, [rdi]                  ; 32-bit little endian
@@ -81,7 +76,7 @@ mw_load_le32:
     MW_LEAVE
 
 ; uint32_t mw_load_be32(const uint8_t *p)   p[0] HIGHEST ... p[3] lowest   (BSWAP)
-mw_load_be32:
+MW_FUNCTION mw_load_be32
     MW_ENTER
 
     mov     eax, [rdi]                  ; load 4 bytes
@@ -90,7 +85,7 @@ mw_load_be32:
     MW_LEAVE
 
 ; void mw_store_be32(uint8_t *p, uint32_t v)   write the highest byte first (BSWAP)
-mw_store_be32:
+MW_FUNCTION mw_store_be32
     MW_ENTER
 
     mov     eax, esi                    ; v
@@ -100,7 +95,7 @@ mw_store_be32:
     MW_LEAVE
 
 ; uint32_t mw_bswap32(uint32_t v)   0x11223344 -> 0x44332211
-mw_bswap32:
+MW_FUNCTION mw_bswap32
     MW_ENTER
 
     mov     eax, edi                    ; v
@@ -118,6 +113,5 @@ mw_endian_probe:
     mov     dword[rsp], 0x01020304      ; 04 03 02 01
     movzx   eax, byte[rsp]              ; read lowest byte (4)
     add     rsp, 8                      ; clean up stack
-    ret
 
 MW_NOEXEC_STACK

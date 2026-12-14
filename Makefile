@@ -1,57 +1,76 @@
-# MorseWave -- build with:   make          (builds ./morsewave)
-#                            make clean
-#
-# Needs: gcc, make, nasm, and (optionally) PortAudio for the microphone and speaker.
-#   Windows (MSYS2 MINGW64 shell):
-#     pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm make mingw-w64-x86_64-portaudio mingw-w64-x86_64-pkgconf
-#   Linux (Debian/Ubuntu):
-#     sudo apt install build-essential nasm portaudio19-dev pkg-config
+# MorseWave builds 32-bit x86 executables. See README.md for toolchain setup.
 
-CC      ?= gcc
+ifeq ($(origin CC),default)
+  CC := gcc
+endif
 NASM    ?= nasm
 CFLAGS  ?= -O2
-CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic -Iinclude
+CPPFLAGS += -Iinclude
+ARCHFLAGS := -m32
+C_WARNINGS := -std=c11 -Wall -Wextra -Wpedantic
 
-# ---- platform: the object format of the assembly must match the C compiler -----
+# Keep ELF and COFF objects separate so a cross-build can follow a Linux build.
 TARGET := $(shell $(CC) -dumpmachine)
 ifneq (,$(findstring mingw,$(TARGET)))
-  NASMFMT := win64
+  ifneq (,$(filter x86_64-%,$(TARGET)))
+    $(error Use the i686 MinGW compiler for Windows, such as i686-w64-mingw32-gcc)
+  endif
+  NASMFMT := win32
   EXE     := .exe
+  ifeq ($(MSYSTEM),MINGW32)
+    PKG_CONFIG ?= pkg-config
+  else
+    PKG_CONFIG ?= $(TARGET)-pkg-config
+  endif
 else
-  NASMFMT := elf64
+  NASMFMT := elf32
   EXE     :=
+  PKG_CONFIG ?= pkg-config
 endif
 
-# ---- PortAudio (optional: without it only .wav files work) ------------------------
-PA_LIBS := $(shell pkg-config --libs portaudio-2.0 2>/dev/null)
-ifeq ($(PA_LIBS),)
-  $(warning PortAudio not found: microphone and speaker will NOT work (.wav files still do). See README.md)
+# pkg-config can find a 64-bit PortAudio installation on a multilib host.
+# Enable audio only if the selected 32-bit compiler can link the library.
+PA_LIBS := $(shell $(PKG_CONFIG) --libs portaudio-2.0 2>/dev/null)
+ifneq ($(PA_LIBS),)
+  PA_CFLAGS := $(shell $(PKG_CONFIG) --cflags portaudio-2.0)
+  PA_AVAILABLE := $(shell probe=$$(mktemp -d) && { \
+    printf '%s\n' 'extern int Pa_GetVersion(void);' 'int main(void) { return Pa_GetVersion(); }' | \
+      $(CC) $(ARCHFLAGS) $(LDFLAGS) -x c - -x none $(PA_LIBS) -o "$$probe/check.exe" >/dev/null 2>&1 && printf yes; \
+    rm -f "$$probe/check.exe"; rmdir "$$probe"; })
+endif
+ifeq ($(PA_AVAILABLE),yes)
+  CPPFLAGS += $(PA_CFLAGS) -DMW_HAVE_PORTAUDIO=1
 else
-  CFLAGS += $(shell pkg-config --cflags portaudio-2.0) -DMW_HAVE_PORTAUDIO=1
+  PA_LIBS :=
+  $(warning 32-bit PortAudio unavailable. Microphone and speaker support is disabled.)
 endif
-LDLIBS := $(PA_LIBS) -lm
 
-# ---- files ---------------------------------------------------------------------------
+OBJDIR   := build/$(NASMFMT)
 ASM_SRC  := $(wildcard asm/*/*.asm)
 CORE_SRC := $(wildcard c/common/*.c c/encoder/*.c c/decoder/*.c c/audio/*.c) c/ui/terminal.c
 UI_SRC   := $(filter-out c/ui/terminal.c,$(wildcard c/ui/*.c))
-CORE_OBJ := $(patsubst %,build/%.o,$(ASM_SRC) $(CORE_SRC))
-UI_OBJ   := $(patsubst %,build/%.o,$(UI_SRC))
+ASM_OBJ  := $(patsubst %,$(OBJDIR)/%.o,$(ASM_SRC))
+C_OBJ    := $(patsubst %,$(OBJDIR)/%.o,$(CORE_SRC) $(UI_SRC))
 
 all: morsewave$(EXE)
 
-morsewave$(EXE): $(CORE_OBJ) $(UI_OBJ)
-	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+morsewave$(EXE): $(ASM_OBJ) $(C_OBJ)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(ARCHFLAGS) -o $@ $^ $(LDLIBS) $(PA_LIBS) -lm
 
-build/%.c.o: %.c
+$(OBJDIR)/%.c.o: %.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C_WARNINGS) $(ARCHFLAGS) -MMD -MP -c $< -o $@
 
-build/%.asm.o: %.asm asm/common/mw_abi.inc
+$(OBJDIR)/%.asm.o: %.asm asm/common/mw_abi.inc Makefile
 	@mkdir -p $(@D)
 	$(NASM) -f $(NASMFMT) -I asm/common/ $< -o $@
+
+check: morsewave$(EXE)
+	./morsewave$(EXE) --help
 
 clean:
 	rm -rf build morsewave morsewave.exe
 
-.PHONY: all clean
+-include $(C_OBJ:.o=.d)
+
+.PHONY: all check clean

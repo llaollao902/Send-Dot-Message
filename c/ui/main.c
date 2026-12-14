@@ -21,7 +21,7 @@
 static void usage(FILE *out)
 {
     fprintf(out,
-        "MorseWave %s - Morse code over sound (C + x86-64 assembly)\n\n"
+        "MorseWave %s - Morse code over sound (C + 32-bit x86 assembly)\n\n"
         "  morsewave                        start the interactive menu\n"
         "  morsewave encode (--text \"MSG\" | --file FILE.txt) -o OUT.wav [--wpm N] [--tone HZ] [--volume V]\n"
         "  morsewave decode IN.wav [--tone HZ] [--sensitivity 1-9] [-o OUT.txt]\n"
