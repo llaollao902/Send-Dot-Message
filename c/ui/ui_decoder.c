@@ -19,5 +19,19 @@
 
 void ui_decoder(void)
 {
-    /* TODO */
+    for (;;) {
+        ui_clear();
+        ui_header("Decoder   Morse beeps  ->  text");
+        ui_line(8,  "   [1]  Listen (microphone)   decode beeps from the air, live");
+        ui_line(10, "   [2]  Decode a WAV file     read a .wav directly, no sound is played");
+        ui_line(12, "   [3]  Back");
+        ui_line(14, "   Pitch %.0f Hz (live mode)  |  Sensitivity %d   (change in Settings)" ,
+                g_set.tone_hz, g_set.sensitivity);
+        ui_footer("Press 1, 2 or 3");
+        term_flush();
+        int k = ui_wait_key();
+        if (k == '1') live_listen();
+        else if (k == '2') decode_file();
+        else if (k == '3' || k == 'b' || k == 'B' || k == 'q' || k == 'Q') return;
+    }
 }

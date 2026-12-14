@@ -58,7 +58,7 @@ static void play_samples(const int16_t *s, size_t n, uint32_t rate)
     mw_sleep_ms(500);
 }
 
-/* ---convert, display, save, and play Morse code--- */
+/* ---- convert, show, save, play ---------------------------------------------------- */
 
 static void convert_and_offer(const char *text, const char *source)
 {
@@ -156,7 +156,8 @@ static void mode_typed(void)
 
 /* ---- Encoder menu ---------------------------------------------------------------------- */
 
-void ui_encoder(void) {
+void ui_encoder(void)
+{
     for (;;) {
         ui_clear();
         ui_header("Encoder   text  ->  Morse beeps");
