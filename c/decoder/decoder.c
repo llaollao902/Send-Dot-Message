@@ -238,11 +238,13 @@ static void update_partial(mw_decoder_t *d)
     copy_pattern(d->partial, sizeof d->partial, pat, d->cur_n);
 }
 
-static void append_char(mw_decoder_t *d, char ch)
+/* Returns 0 when the text is full and the character was not stored. */
+static int append_char(mw_decoder_t *d, char ch)
 {
-    if (d->text_len + 1 >= MW_DEC_MAX_TEXT) return;
+    if (d->text_len + 1 >= MW_DEC_MAX_TEXT) return 0;
     d->text[d->text_len++] = ch;
     d->text[d->text_len] = '\0';
+    return 1;
 }
 
 static void add_beep(mw_decoder_t *d, uint64_t frames)
@@ -263,19 +265,24 @@ static void emit_letter(mw_decoder_t *d)
     char pat[MW_DEC_MAX_BEEPS + 1];
     mw_beeps_to_pattern(d->cur, d->cur_n, dash_threshold(d), pat);
     int ch = d->cur_overflow ? 0 : mw_morse_char(pat, d->cur_n);
-    if (!ch) { ch = MW_UNKNOWN_CHAR; d->unknown_letters++; }
+    int known = ch != 0;
+    if (!known) ch = MW_UNKNOWN_CHAR;
 
-    if (d->text_len == 0 || d->text[d->text_len - 1] == ' ') d->words++;
-    append_char(d, (char)ch);
-    d->letters++;
+    /* the counters and the log describe the text, so they skip what did not fit */
+    int new_word = d->text_len == 0 || d->text[d->text_len - 1] == ' ';
+    if (append_char(d, (char)ch)) {
+        d->letters++;
+        if (new_word) d->words++;
+        if (!known) d->unknown_letters++;
 
-    if (d->log_count == MW_DEC_LOG) {
-        memmove(d->log, d->log + 1, (MW_DEC_LOG - 1) * sizeof d->log[0]);
-        d->log_count--;
+        if (d->log_count == MW_DEC_LOG) {
+            memmove(d->log, d->log + 1, (MW_DEC_LOG - 1) * sizeof d->log[0]);
+            d->log_count--;
+        }
+        mw_dec_letter_t *e = &d->log[d->log_count++];
+        copy_pattern(e->pattern, sizeof e->pattern, pat, d->cur_n);
+        e->ch = (char)ch;
     }
-    mw_dec_letter_t *e = &d->log[d->log_count++];
-    copy_pattern(e->pattern, sizeof e->pattern, pat, d->cur_n);
-    e->ch = (char)ch;
 
     d->cur_n = 0;
     d->cur_overflow = 0;
