@@ -163,6 +163,62 @@ static void show_result(const char *title, const mw_decoder_t *d, double hz, dou
     }
 }
 
+static void decode_file(void)
+{
+    ui_clear();
+    ui_header("Decoder > WAV file");
+    ui_line(8, "  Decodes a recorded Morse .wav without playing any sound.");
+    ui_line(9, "  Type the path of the .wav file. Drag the file into this window to paste its path.");
+    char path[600];
+    ui_footer("Press Enter without typing anything to go back");
+    ui_prompt(11, "  File: ", path, sizeof path);
+    if (!path[0]) return;
+
+    int16_t *x = NULL;
+    size_t n = 0;
+    uint32_t rate = 0;
+    int rc = mw_wav_read(path, &x, &n, &rate);
+    if (rc != MW_OK) {
+        ui_message("Decoder", "Cannot read '%s' (%s).\nOnly uncompressed 16-bit PCM .wav files are supported.", path, mw_strerror(rc));
+        return;
+    }
+    if (rate < 8000 || rate > 192000) {
+        ui_message("Decoder", "Unsupported sample rate (%u Hz).", rate);
+        free(x);
+        return;
+    }
+    ui_line(13, "  Analysing ...");
+    term_flush();
+
+    double hz = mw_detect_tone_hz(x, n, rate);
+    if (hz <= 0.0) {
+        ui_message("Decoder", "No Morse beeps were found in this file (it is silent or too quiet).");
+        free(x);
+        return;
+    }
+    mw_dec_cfg_t dc;
+    settings_dec_cfg(&dc);
+    dc.rate = rate;
+    dc.tone_hz = hz;
+    mw_decoder_t *d = NULL;
+    char *text = NULL;
+    rc = mw_decode_samples(x, n, &dc, &text, &d);
+    if (rc != MW_OK || !d) {
+        ui_message("Decoder", "Cannot decode: %s", mw_strerror(rc));
+        free(x); free(text);
+        return;
+    }
+    if (d->beeps == 0) {
+        ui_message("Decoder", "A tone near %.0f Hz was found but it never formed Morse beeps.\n"
+                              "Try a higher sensitivity in Settings.", hz);
+    } else {
+        show_result("Decoder > Result", d, hz, (double)n / rate, path);
+    }
+    mw_decoder_free(d);
+    free(text);
+    free(x);
+}
+
 void ui_decoder(void)
 {
     for (;;) {
