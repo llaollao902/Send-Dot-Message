@@ -385,10 +385,18 @@ void mw_decoder_feed(mw_decoder_t *d, const int16_t *samples, size_t n)
     update_clock(d);
 }
 
+/* The samples of an unfinished frame (under 5 ms) are dropped: a beep's end is
+ * only known to one frame anyway, and a zero-padded frame would only be judged
+ * by how much of it happens to be tone. */
 void mw_decoder_finish(mw_decoder_t *d)
 {
     if (!d) return;
-    if (d->state) beep_ended(d, d->frame_no);
+    if (d->state) {
+        /* the beep ended where the newest silent frames (not yet confirmed) begin */
+        uint64_t end = d->frame_no;
+        if (!(d->hist & 1)) end -= mw_bits_run_length(d->hist);
+        beep_ended(d, end);
+    }
     emit_letter(d);
     while (d->text_len > 0 && d->text[d->text_len - 1] == ' ')
         d->text[--d->text_len] = '\0';
