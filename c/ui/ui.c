@@ -106,10 +106,35 @@ void ui_message(const char *title, const char *fmt, ...) {
     ui_wait_key();
 }
 
-void ui_wrap(const char *text, int width, char lines[][128], int max_lines, int *count)
-{
-    MW_UNUSED(text); MW_UNUSED(width); MW_UNUSED(lines); MW_UNUSED(max_lines);
-    *count = 0;                                        /* TODO */
+// word-wraps 'text' (whiech may contain newlines) to 'width' columns
+void ui_wrap(const char *text, int width, char lines[][128], int max_lines, int *count) {
+    int n = 0, len = 0;
+    char cur[128] = "";
+    if (width > 120) width = 120;
+    for (const char *p = text; ; p++) {
+        char c = *p;
+        if (c == '\n' || c == '\0') {
+            if (n < max_lines) { memcpy(lines[n], cur, (size_t)len); lines[n][len] = '\0'; n++; }
+            len = 0; cur[0] = '\0';
+            if (c == '\0') break;
+            continue;
+        }
+
+        // wrap at the last space if there is one
+        if (len >= width) {                       
+            int cut = len;
+            while (cut > 0 && cur[cut - 1] != ' ') cut--;
+            if (cut == 0) cut = len;
+            if (n < max_lines) { memcpy(lines[n], cur, (size_t)cut); lines[n][cut] = '\0'; n++; }
+            int rest = len - cut;
+            memmove(cur, cur + cut, (size_t)rest);
+            len = rest;
+            while (len && cur[0] == ' ') { memmove(cur, cur + 1, (size_t)--len); }
+        }
+        if (len == 0 && c == ' ') continue;
+        cur[len++] = c;
+    }
+    *count = n;
 }
 
 void ui_timestamp_name(const char *prefix, const char *ext, char *out, size_t cap)
