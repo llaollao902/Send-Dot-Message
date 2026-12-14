@@ -31,6 +31,106 @@ static void draw_text(const char *text, size_t len, int first_row, int last_row,
     }
 }
 
+/* ---- live listening -------------------------------------------------------------- */
+
+static void live_listen(void)
+{
+    char err[300];
+    mw_dec_cfg_t dc;
+    settings_dec_cfg(&dc);
+    mw_decoder_t *d = mw_decoder_new(&dc);
+    if (!d) { ui_message("Decoder", "Invalid settings (check pitch and sensitivity)."); return; }
+    mw_recorder_t *rec = NULL;
+    if (mw_recorder_start(&rec, dc.rate, g_set.in_device, err, sizeof err) != MW_OK) {
+        ui_message("Decoder", "Cannot listen.\n%s", err);
+        mw_decoder_free(d);
+        return;
+    }
+    size_t cap_max = (size_t)dc.rate * MAX_CAPTURE_SECONDS, cap_n = 0;
+    int16_t *cap = malloc(cap_max * sizeof *cap);
+    int16_t block[4096];
+    char note[200] = "";
+    double note_until = 0, last_draw = 0;
+    const double t0 = mw_now_seconds();
+
+    ui_clear();
+    for (;;) {
+        size_t got;
+        while ((got = mw_recorder_read(rec, block, sizeof block / sizeof block[0])) > 0) {
+            mw_decoder_feed(d, block, got);
+            if (cap && cap_n + got <= cap_max) { memcpy(cap + cap_n, block, got * sizeof block[0]); cap_n += got; }
+        }
+        int k = term_poll_key();
+        if (k == 'q' || k == 'Q') break;
+        if (k == 'c' || k == 'C') { mw_decoder_reset(d); snprintf(note, sizeof note, "Cleared."); note_until = mw_now_seconds() + 3; }
+        if (k == 'w' || k == 'W') {
+            char name[80], abs[600];
+            ui_timestamp_name("morse_decoded", "txt", name, sizeof name);
+            FILE *f = fopen(name, "wb");
+            if (f && fwrite(d->text, 1, d->text_len, f) == d->text_len && fputc('\n', f) != EOF && fclose(f) == 0) {
+                ui_abs_path(name, abs, sizeof abs);
+                snprintf(note, sizeof note, "Text saved to %.150s", abs);
+            } else { snprintf(note, sizeof note, "Could not write %s", name); if (f) fclose(f); }
+            note_until = mw_now_seconds() + 6;
+        }
+        if ((k == 'r' || k == 'R') && cap) {
+            char name[80], abs[600];
+            ui_timestamp_name("morse_mic", "wav", name, sizeof name);
+            if (mw_wav_write(name, cap, cap_n, dc.rate) == MW_OK) {
+                ui_abs_path(name, abs, sizeof abs);
+                snprintf(note, sizeof note, "Recording saved to %.150s", abs);
+            } else snprintf(note, sizeof note, "Could not write %s", name);
+            note_until = mw_now_seconds() + 6;
+        }
+
+        double now = mw_now_seconds();
+        if (now - last_draw >= 0.05) {
+            last_draw = now;
+            int cols, rows;
+            term_get_size(&cols, &rows);
+            ui_header("Decoder > Listening to the microphone");
+            ui_line(7, "  Input: %.60s   |   pitch %.0f Hz   |   sensitivity %d" ,
+                    mw_audio_device_name(g_set.in_device, 0), dc.tone_hz, dc.sensitivity);
+
+            const char *hint;
+            if (now - t0 > 2.0 && d->rms_dbfs < -75.0)
+                hint = "No sound from the microphone. Check the input device (Settings) and Windows microphone permission." ;
+            else if (d->beeps == 0 && d->tone_on == 0)
+                hint = "Waiting for beeps ..." ;
+            else if (d->tone_on) hint = "Receiving" ;
+            else if (d->seconds_since_tone > 8.0) hint = "Idle (no beep for a while)" ;
+            else hint = "Listening" ;
+            ui_line(8, "  Status: %s", hint);
+
+            char bar[200];
+            double frac = (d->rms_dbfs + 80.0) / 80.0;
+            term_progress_bar(bar, sizeof bar, frac, 30);
+            ui_line(10, "  Input level   %s %4.0f dBFS", bar, d->rms_dbfs);
+            ui_line(11, "  Beep          %s   tone strength %4.0f dBFS",
+                    d->tone_on ? "  BEEP  " : "  ----  " , d->tone_dbfs);
+            ui_line(12, "  Speed         %.1f WPM  (one dot ~ %.0f ms)", d->wpm, d->unit_ms);
+
+            char recent[200] = "";
+            size_t o = 0;
+            int from = d->log_count > 6 ? d->log_count - 6 : 0;
+            for (int i = from; i < d->log_count && o + 24 < sizeof recent; i++)
+                o += (size_t)snprintf(recent + o, sizeof recent - o, " %c=%s", d->log[i].ch, d->log[i].pattern);
+            ui_line(13, "  Letter now    %-8s  recent:%s", d->partial, recent);
+            ui_line(15, "  Decoded message   (%u letters, %u words)", d->letters, d->words);
+            int last = rows - 3;
+            draw_text(d->text, d->text_len, 16, last < 19 ? 19 : last, cols);
+            if (note[0] && now < note_until) ui_line(rows - 1, "  %s" , note);
+            else ui_line(rows - 1, "");
+            ui_footer("Q = back   C = clear   W = save text   R = save recording (WAV)");
+            term_flush();
+        }
+        mw_sleep_ms(5);
+    }
+    mw_recorder_stop(rec);
+    mw_decoder_free(d);
+    free(cap);
+}
+
 void ui_decoder(void)
 {
     for (;;) {
