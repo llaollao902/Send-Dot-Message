@@ -121,6 +121,9 @@ morse_get_pc:
     mov     eax, [esp]
     ret
 
+; added wrapper
+MW_GLOBAL mw_morse_pattern_i
+
 ; int mw_morse_init(void)
 ;   Build by_char and by_code once. Each record contributes a character
 ;   (including a lowercase alias for letters) and a packed pattern.
@@ -386,5 +389,12 @@ MW_FUNCTION mw_format_hex
     pop     esi
     pop     ebx
     MW_LEAVE
+
+
+; internal: ch in EDI, returns pattern address (or 0) in RAX
+mw_morse_pattern_i:
+    xor     eax, eax            ; TODO: real logic goes here
+    ret
+
 
 MW_NOEXEC_STACK
