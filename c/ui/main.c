@@ -21,12 +21,12 @@
 static void usage(FILE *out)
 {
     fprintf(out,
-        "MorseWave %s - Morse code over sound (C + 32-bit x86 assembly)\n\n"
+        "MorseWave - Morse code over sound (C + 32-bit x86 assembly)\n\n"
         "  morsewave                        start the interactive menu\n"
         "  morsewave encode (--text \"MSG\" | --file FILE.txt) -o OUT.wav [--wpm N] [--tone HZ] [--volume V]\n"
         "  morsewave decode IN.wav [--tone HZ] [--sensitivity 1-9] [-o OUT.txt]\n"
         "  morsewave devices                list audio devices\n"
-        "  morsewave --help | --version\n", MW_VERSION_STRING);
+        "  morsewave --help | --version\n");
 }
 
 /* TODO: parse the options (settings_init first), get the text (--text or
@@ -53,7 +53,7 @@ int main(int argc, char **argv)
     mw_morse_init();           /* build the lookup arrays before anything else uses them */
     if (argc >= 2) {
         if (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h")) { usage(stdout); return 0; }
-        if (!strcmp(argv[1], "--version")) { printf("MorseWave %s\n", MW_VERSION_STRING); return 0; }
+        if (!strcmp(argv[1], "--version")) { printf("MorseWave\n"); return 0; }
         if (!strcmp(argv[1], "encode")) return cmd_encode(argc, argv);
         if (!strcmp(argv[1], "decode")) return cmd_decode(argc, argv);
         if (!strcmp(argv[1], "devices")) { mw_audio_list_devices(stdout); return 0; }

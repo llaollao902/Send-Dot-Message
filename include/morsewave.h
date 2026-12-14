@@ -6,8 +6,6 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#define MW_VERSION_STRING "0.1-starter"
-
 #define MW_UNUSED(x) ((void)(x))      /* silences "unused parameter" in the stubs */
 
 /* ---- signal defaults ----------------------------------------------------- */
