@@ -1,5 +1,5 @@
 ; =============================================================================
-; bits.asm  --  a 64-frame history kept in two 32-bit halves            [STARTER]
+; bits.asm  --  a 64-frame history kept in two 32-bit halves            
 ; =============================================================================
 ;
 ; The decoder remembers one bit per 5 ms frame ("was a beep heard?") for the last

@@ -1,5 +1,5 @@
 ; =============================================================================
-; letters.asm  --  from measured beep lengths to dots and dashes        [STARTER]
+; letters.asm  --  from measured beep lengths to dots and dashes        
 ; =============================================================================
 ;
 ; SYLLABUS TOPICS:  arrays, strings, arithmetic flags
