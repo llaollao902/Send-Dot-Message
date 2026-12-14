@@ -349,7 +349,8 @@ static void process_frame(mw_decoder_t *d)
     if (d->state && candidate && tone > d->beep_max) d->beep_max = tone;
     d->frame_no++;
 
-    if (!d->state) check_gap(d);
+    /* a beep that is starting (not yet confirmed) already ends the gap */
+    if (!d->state && !(d->hist & 1)) check_gap(d);
     d->tone_on = d->state;
 }
 
