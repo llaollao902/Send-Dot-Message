@@ -1,21 +1,35 @@
-/* ui_decoder.c -- the Decoder screens.   [STARTER]
- *
- * ui_decoder(): menu  [1] Listen (microphone)   [2] Decode a WAV file   [3] Back
- *
- * [2] WAV file: ask for the path, mw_wav_read(), detect the pitch with
- *     mw_detect_tone_hz() (fall back to the Settings pitch), mw_decode_samples(),
- *     show the text.  NO SOUND IS PLAYED.  Offer to save the text to a file.
- *
- * [1] Listen: mw_recorder_start(); loop: mw_recorder_read() -> mw_decoder_feed(); redraw
- *     about 20 times a second: input level bar (term_progress_bar of rms_dbfs), a BEEP
- *     lamp (tone_on), estimated speed (wpm), the letter being built (partial) and the
- *     text so far.  Keys: C clear (mw_decoder_reset), W save the text, R save what the
- *     microphone heard as a .wav (keep a copy of the samples), Q back.
- */
+/* ui_decoder.c -- the Decoder screens: live microphone and WAV file. */
+#define _POSIX_C_SOURCE 200809L
 #include "ui.h"
 #include "settings.h"
-#include "decoder.h"
 #include "audio.h"
+#include "decoder.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_CAPTURE_SECONDS 300
+
+/* Draws the decoded text, wrapped, from `first_row` to `last_row`; shows the end of long text. */
+static void draw_text(const char *text, size_t len, int first_row, int last_row, int cols)
+{
+    enum { MAXL = 400 };
+    static char lines[MAXL][128];
+    int n = 0, width = cols - 6;
+    if (width > 100) width = 100;
+    if (width < 20) width = 20;
+    /* only wrap the tail of very long texts */
+    const char *start = text;
+    if (len > 4000) start = text + len - 4000;
+    ui_wrap(start, width, lines, MAXL, &n);
+    int room = last_row - first_row + 1;
+    if (room < 1) room = 1;
+    int from = n > room ? n - room : 0;
+    for (int r = 0; r < room; r++) {
+        int i = from + r;
+        if (i < n) ui_line(first_row + r, "    %s%s", lines[i], (i == n - 1) ? "_" : "");
+        else ui_line(first_row + r, "");
+    }
+}
 
 void ui_decoder(void)
 {
