@@ -37,23 +37,31 @@
 #  include <unistd.h>
 #endif
 
-void ui_clear(void) { term_invalidate(); }
+static char screen[MW_MAX_SCREEN_ROWS][400];
 
-void ui_header(const char *subtitle) { 
+void ui_clear(void)
+{
+    memset(screen, 0, sizeof screen);
+    term_invalidate();
+}
+
+void ui_header(const char *subtitle) {
     ui_line(1, "");
     ui_line(2, "  SEND DOT MESSAGES: A Morse Code Encoder and Decoder");
     ui_line(3, "  ------------------------------------------------------");
     ui_line(4, "");
-    ui_line(5, "");
-    ui_line(6, "  %s" , subtitle);
+    ui_line(5, "  %s", subtitle);
 }
 
-void ui_line(int row, const char *fmt, ...) { 
-    char buf[400];
+void ui_line(int row, const char *fmt, ...) {
+    if (row < 1 || row > MW_MAX_SCREEN_ROWS) return;
+    char buf[sizeof screen[0]];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
+    if (!strcmp(screen[row - 1], buf)) return;
+    memcpy(screen[row - 1], buf, strlen(buf) + 1);
     term_put_line(row, buf);
 }
 
@@ -93,7 +101,7 @@ static void strip_quotes(char *buf) {
 int ui_prompt(int row, const char *prompt, char *buf, size_t cap) {
     int ok = term_read_line(row, prompt, buf, cap);
     strip_quotes(buf);
-    return ok;                                          
+    return ok;
 }
 
 int ui_yes_no(int row, const char *question, int default_yes) {
@@ -104,7 +112,7 @@ int ui_yes_no(int row, const char *question, int default_yes) {
         if (k == 'y' || k == 'Y') return 1;
         if (k == 'n' || k == 'N') return 0;
         if (k == '\r' || k == '\n') return default_yes;
-    }                               
+    }
 }
 
 void ui_message(const char *title, const char *fmt, ...) {
@@ -140,7 +148,7 @@ void ui_wrap(const char *text, int width, char lines[][128], int max_lines, int 
         }
 
         // wrap at the last space if there is one
-        if (len >= width) {                       
+        if (len >= width) {
             int cut = len;
             while (cut > 0 && cur[cut - 1] != ' ') cut--;
             if (cut == 0) cut = len;
