@@ -1,5 +1,5 @@
 ; =============================================================================
-; synth.asm  --  turning numbers into the sound of a beep               [STARTER]
+; synth.asm  --  turning numbers into the sound of a beep
 ; =============================================================================
 ;
 ; SYLLABUS TOPICS:  shift operations, numbers (fixed point), arrays,
@@ -11,18 +11,14 @@
 ;                     phase_inc   +4    round(f * 2^32 / sample_rate)
 ;                     amplitude   +8    0..32767
 ;                     lut         +16   pointer to 4096 Q15 sine samples
-;                 The offsets are the constants OSC_PHASE, OSC_PHASE_INC,
-;                 OSC_AMPLITUDE, OSC_LUT and OSC_LUT_SHIFT from mw_abi.inc.
 ;                 for each sample:
 ;                     index  = phase >> 20                    (top 12 bits)
-;                     sample = (lut[index] * amplitude) >> 15   (signed!)
+;                     sample = (lut[index] * amplitude) >> 15   (signed)
 ;                     phase += phase_inc
-;                 Write the final phase back to the struct, return n.
+;                 The final phase is written back to the struct; returns n.
 ;
-; mw_apply_fade   multiply the first `ramp` samples by a gain rising 0 -> 1 and the
-;                 last `ramp` samples by a gain falling 1 -> 0 (no click at the
-;                 start/end of a beep).  If 2*ramp > n use ramp = n/2.
-;                 Suggested: gain in fixed point,  sample = (sample * i * inv) >> k
+; mw_apply_fade   linear fade-in over the first `ramp` samples and fade-out over
+;                 the last `ramp` samples.  If 2*ramp > n, ramp = n/2.
 ; =============================================================================
 
 %include "mw_abi.inc"
@@ -31,9 +27,40 @@ section .text
 
 ; size_t mw_synth_tone(int16_t *out, size_t n, mw_osc_t *o)
 ;   After MW_ENTER: [ebp+8] = out, [ebp+12] = n, [ebp+16] = o. Returns n.
+;   Registers: EDI = out, ECX = samples left, EBX = o, ESI = lut,
+;              EDX = phase, EAX = scratch.
 MW_FUNCTION mw_synth_tone
     MW_ENTER
-    mov     eax, [ebp + 12]                    ; TODO (this line already returns n)
+    push    ebx                         ; save the callee-saved registers we use
+    push    esi
+    push    edi
+
+    mov     edi, [ebp + 8]              ; EDI = out
+    mov     ecx, [ebp + 12]             ; ECX = n
+    mov     ebx, [ebp + 16]             ; EBX = o
+    mov     edx, [ebx + OSC_PHASE]      ; EDX = phase
+    mov     esi, [ebx + OSC_LUT]        ; ESI = lut
+    test    ecx, ecx
+    jz      .store                      ; n == 0: nothing to write
+
+.sample:
+    mov     eax, edx
+    shr     eax, OSC_LUT_SHIFT          ; index = top 12 bits of phase (0..4095)
+    movsx   eax, word [esi + eax*2]     ; lut[index], sign extended
+    imul    eax, [ebx + OSC_AMPLITUDE]  ; Q15 * Q15 = Q30, fits in 32 bits
+    sar     eax, 15                     ; back to Q15, keeping the sign
+    mov     [edi], ax                   ; store the int16 sample
+    add     edx, [ebx + OSC_PHASE_INC]  ; advance; wraps past 2^32 by itself
+    add     edi, 2
+    dec     ecx
+    jnz     .sample
+
+.store:
+    mov     [ebx + OSC_PHASE], edx      ; the next call continues from here
+    mov     eax, [ebp + 12]             ; return n
+    pop     edi                         ; restore in reverse order
+    pop     esi
+    pop     ebx
     MW_LEAVE
 
 ; void mw_apply_fade(int16_t *buf, size_t n, size_t ramp)
