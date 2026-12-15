@@ -2,6 +2,8 @@
 [![CI-workflow-check](https://github.com/llaollao902/Send-Dot-Message/actions/workflows/ci.yml/badge.svg)](https://github.com/llaollao902/Send-Dot-Message/actions/workflows/ci.yml)
 
 Morse code over sound between two laptops, no network. **C + 32-bit x86 assembly (NASM).**
+See the [technical rehearsal guide](docs/TECH_RUN.md) for a step-by-step test on one or two laptops.
+
 The **starter version** includes the project structure, headers, and build setup.
 The **stubs** include comments that explain what to implement.
 
