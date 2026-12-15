@@ -64,7 +64,10 @@ static void live_listen(void)
     ui_clear();
     for (;;) {
         size_t got;
-        while ((got = mw_recorder_read(rec, block, sizeof block / sizeof block[0])) > 0) {
+        /* Bound each drain so a busy device cannot starve the keyboard. */
+        for (int i = 0; i < 16; ++i) {
+            got = mw_recorder_read(rec, block, sizeof block / sizeof block[0]);
+            if (!got) break;
             mw_decoder_feed(d, block, got);
             if (cap && cap_n + got <= cap_max) { memcpy(cap + cap_n, block, got * sizeof block[0]); cap_n += got; }
         }
