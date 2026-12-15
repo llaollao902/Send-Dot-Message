@@ -1,5 +1,5 @@
 ; =============================================================================
-; letters.asm  --  from measured beep lengths to dots and dashes        
+; letters.asm  --  from measured beep lengths to dots and dashes
 ; =============================================================================
 ;
 ; SYLLABUS TOPICS:  arrays, strings, arithmetic flags
@@ -27,27 +27,27 @@ MW_FUNCTION mw_beeps_to_pattern
     push    esi
     push    edi
 
-    mov     esi, [ebp + 8]                      ; frames
-    mov     ecx, [ebp + 12]                     ; n
-    mov     edx, [ebp + 16]                     ; dash_at
-    mov     edi, [ebp + 20]                     ; out
+    mov     esi, [ebp + 8]                     ; esi -> frames[0]
+    mov     ecx, [ebp + 12]                    ; ecx = beeps left
+    mov     edx, [ebp + 16]                    ; edx = dash_at
+    mov     edi, [ebp + 20]                    ; edi -> out
+    test    ecx, ecx
+    jz      .terminate
 
-    xor     eax, eax                            ; i = 0
+.beep:
+    mov     ebx, [esi]                         ; length of this beep
+    mov     al, '-'
+    cmp     ebx, edx                           ; CF = (length < dash_at)
+    adc     al, 0                              ; '-' + CF -> '.' for short beeps
+    mov     [edi], al
+    add     esi, 4
+    inc     edi
+    dec     ecx
+    jnz     .beep
 
-.next:
-    cmp     eax, ecx
-    jae     .done
-    mov     ebx, [esi + eax*4]                  ; frames[i]
-    mov     dl, '-'                             ; temporary character
-    cmp     ebx, [ebp + 16]
-    adc     dl, 0                               ; '.' if frame < dash_at
-    mov     [edi + eax], dl
-    inc     eax
-    jmp     .next
-
-.done:
-    mov     [edi + eax], byte 0
-    mov     eax, ecx                            ; return n
+.terminate:
+    mov     byte [edi], 0
+    mov     eax, [ebp + 12]                    ; return n
     pop     edi
     pop     esi
     pop     ebx
