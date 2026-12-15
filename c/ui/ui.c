@@ -185,8 +185,6 @@ static void draw_main(void) {
     ui_line(12, "   [3]  Settings");
     ui_line(14, "   [4]  Morse chart");
     ui_line(16, "   [5]  Exit");
-    if (!mw_audio_available())
-        ui_line(18, "   No PortAudio in this build: only .wav files work (no speaker or microphone).");
     ui_footer("Press 1, 2, 3, 4 or 5");
     term_flush();
 }
