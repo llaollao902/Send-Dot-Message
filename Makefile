@@ -69,13 +69,17 @@ $(OBJDIR)/test_morse$(EXE): $(OBJDIR)/tests/test_morse.c.o $(OBJDIR)/c/common/mo
                            $(OBJDIR)/asm/common/morse_table.asm.o $(OBJDIR)/asm/encoder/text.asm.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(ARCHFLAGS) -o $@ $^ $(LDLIBS)
 
-check: morsewave$(EXE) $(OBJDIR)/test_morse$(EXE)
+$(OBJDIR)/test_asm$(EXE): $(OBJDIR)/tests/test_asm.c.o $(OBJDIR)/asm/decoder/bits.asm.o $(OBJDIR)/asm/decoder/letters.asm.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(ARCHFLAGS) -o $@ $^ $(LDLIBS)
+
+check: morsewave$(EXE) $(OBJDIR)/test_morse$(EXE) $(OBJDIR)/test_asm$(EXE)
+	./$(OBJDIR)/test_asm$(EXE)
 	./$(OBJDIR)/test_morse$(EXE)
 	./morsewave$(EXE) --help
 
 clean:
 	rm -rf build morsewave morsewave.exe
 
--include $(C_OBJ:.o=.d) $(OBJDIR)/tests/test_morse.c.d
+-include $(C_OBJ:.o=.d) $(OBJDIR)/tests/test_morse.c.d $(OBJDIR)/tests/test_asm.c.d
 
 .PHONY: all check clean
