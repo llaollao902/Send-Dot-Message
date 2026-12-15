@@ -195,9 +195,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (!term_is_interactive()) {
-        fprintf(stderr, "MorseWave's menu needs a real terminal.\n"
-                        "On Windows run it from Windows Terminal, PowerShell or cmd, or in the MSYS2 window as: winpty ./morsewave\n"
-                        "Scripted use: morsewave encode ... / morsewave decode ...  (morsewave --help)\n");
+        fprintf(stderr, "Interactive mode requires a terminal. Use --help for commands.\n");
         return 2;
     }
     settings_init();
