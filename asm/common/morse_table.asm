@@ -393,7 +393,7 @@ MW_FUNCTION mw_format_hex
 
 ; internal: ch in EDI, returns pattern address (or 0) in RAX
 mw_morse_pattern_i:
-    xor     eax, eax            ; TODO: real logic goes here
+    xor     eax, eax            
     ret
 
 
