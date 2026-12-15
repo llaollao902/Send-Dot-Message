@@ -65,12 +65,17 @@ $(OBJDIR)/%.asm.o: %.asm asm/common/mw_abi.inc Makefile
 	@mkdir -p $(@D)
 	$(NASM) -f $(NASMFMT) -I asm/common/ $< -o $@
 
-check: morsewave$(EXE)
+$(OBJDIR)/test_morse$(EXE): $(OBJDIR)/tests/test_morse.c.o $(OBJDIR)/c/common/morse.c.o \
+                           $(OBJDIR)/asm/common/morse_table.asm.o $(OBJDIR)/asm/encoder/text.asm.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(ARCHFLAGS) -o $@ $^ $(LDLIBS)
+
+check: morsewave$(EXE) $(OBJDIR)/test_morse$(EXE)
+	./$(OBJDIR)/test_morse$(EXE)
 	./morsewave$(EXE) --help
 
 clean:
 	rm -rf build morsewave morsewave.exe
 
--include $(C_OBJ:.o=.d)
+-include $(C_OBJ:.o=.d) $(OBJDIR)/tests/test_morse.c.d
 
 .PHONY: all check clean
