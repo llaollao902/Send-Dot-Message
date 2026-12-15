@@ -61,8 +61,13 @@ int main(int argc, char **argv)
         usage(stderr);
         return 2;
     }
-    /* TODO: if !term_is_interactive() explain and return 2; then settings_init(),
-     * term_init(), ui_main(), term_shutdown() */
+    if (!term_is_interactive()) {
+        fprintf(stderr, "Interactive mode requires a terminal. Use --help for commands.\n");
+        return 2;
+    }
+    settings_init();
+    term_init();
     ui_main();
+    term_shutdown();
     return 0;
 }

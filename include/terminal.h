@@ -16,16 +16,16 @@ void term_get_size(int *cols, int *rows);
 int  term_poll_key(void);                    /* -1 if no key, else the character */
 void term_wait_ms(unsigned ms);
 
-/* Line-cached drawing: only lines whose text changed are rewritten. */
+/* Drawing: put text on a numbered line. */
 void term_put_line(int row, const char *text);   /* row is 1-based            */
-void term_clear_below(int first_row);            /* blank cached lines >= first_row */
-void term_invalidate(void);                      /* force a full repaint      */
+void term_clear_below(int first_row);            /* blank all lines from first_row down */
+void term_invalidate(void);                      /* clear the whole screen    */
 void term_flush(void);
 
 /* Blocking line input shown at `row` (temporarily leaves raw mode). */
 int  term_read_line(int row, const char *prompt, char *buf, size_t cap);
 
-/* "[#####-----]" style bar, UTF-8 block characters when `utf8`. */
+/* "[#####.....]" style bar (plain ASCII). */
 void term_progress_bar(char *dst, size_t cap, double fraction, int width);
 
 #endif
