@@ -16,11 +16,6 @@
 static void play_samples(const int16_t *s, size_t n, uint32_t rate)
 {
     char err[300];
-    if (!mw_audio_available()) {
-        ui_message("Encoder", "Playing needs PortAudio, which this build does not have.\n"
-                              "The .wav file was saved; open it in any media player.");
-        return;
-    }
     ui_clear();
     ui_header("Encoder > Playing");
     ui_line(8, "  Output: %.70s", mw_audio_device_name(g_set.out_device, 1));
@@ -66,7 +61,7 @@ static void convert_and_offer(const char *text, const char *source)
     settings_enc_cfg(&cfg);
     int16_t *pcm = NULL;
     size_t n = 0;
-    mw_enc_report_t rep;
+    mw_enc_report_t rep = {0};
     int rc = mw_encode_text(text, &cfg, &pcm, &n, &rep);
     if (rc != MW_OK) {
         if (rc == MW_ERR_EMPTY) {
@@ -100,21 +95,28 @@ static void convert_and_offer(const char *text, const char *source)
     if (rep.skipped)
         ui_line(18, "  Not sent (no Morse code for them): %zu character(s) %s" , rep.skipped, rep.skipped_list);
 
-    char def[64], name[400], prompt[200];
-    ui_timestamp_name("morse", "wav", def, sizeof def);
-    snprintf(prompt, sizeof prompt, "  Save as (Enter = %s): ", def);
-    ui_prompt(20, prompt, name, sizeof name);
-    if (!name[0]) snprintf(name, sizeof name, "%s", def);
-    if (!strchr(name, '.')) strncat(name, ".wav", sizeof name - strlen(name) - 1);
-    int wr = mw_wav_write(name, pcm, n, cfg.rate);
-    if (wr != MW_OK) {
-        ui_message("Encoder", "Could not write '%s': %s", name, mw_strerror(wr));
-    } else {
-        char abs[600];
-        ui_abs_path(name, abs, sizeof abs);
-        ui_line(20, "  Saved: %.200s", abs);
-        if (ui_yes_no(22, "  Play it through the speaker now?", 1)) play_samples(pcm, n, cfg.rate);
+    int can_play = mw_audio_available();
+    if (!can_play || ui_yes_no(19, "  Save a WAV file?", 1)) {
+        char def[64], name[400], prompt[200];
+        ui_timestamp_name("morse", "wav", def, sizeof def);
+        snprintf(prompt, sizeof prompt, "  Save as (Enter = %s): ", def);
+        ui_prompt(20, prompt, name, sizeof name);
+        if (!name[0]) snprintf(name, sizeof name, "%s", def);
+        if (!strchr(name, '.')) strncat(name, ".wav", sizeof name - strlen(name) - 1);
+        int wr = mw_wav_write(name, pcm, n, cfg.rate);
+        if (wr != MW_OK) {
+            ui_message("Encoder", "Could not write '%s': %s", name, mw_strerror(wr));
+            ui_clear();
+            ui_header("Encoder > Result");
+        } else {
+            char abs[600];
+            ui_abs_path(name, abs, sizeof abs);
+            if (can_play) ui_line(20, "  Saved: %.200s", abs);
+            else ui_message("Encoder", "Saved: %s", abs);
+        }
     }
+    if (can_play && ui_yes_no(22, "  Play it through the speaker now?", 1))
+        play_samples(pcm, n, cfg.rate);
     free(pcm);
     free(rep.notation);
 }
@@ -147,7 +149,7 @@ static void mode_typed(void)
     ui_line(8, "  Type your message and press Enter (letters, digits and punctuation).");
     static char text[MAX_TYPED];
     ui_footer("Press Enter without typing anything to go back");
-    ui_prompt(10, "  Message: ", text, sizeof text);
+    term_read_line(10, "  Message: ", text, sizeof text);
     if (!text[0]) return;
     char src[80];
     snprintf(src, sizeof src, "typed message (%zu characters)", strlen(text));

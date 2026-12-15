@@ -31,6 +31,14 @@ static void draw_text(const char *text, size_t len, int first_row, int last_row,
     }
 }
 
+static int save_text(const char *name, const mw_decoder_t *d)
+{
+    FILE *f = fopen(name, "wb");
+    if (!f) return 0;
+    int ok = fwrite(d->text, 1, d->text_len, f) == d->text_len && fputc('\n', f) != EOF;
+    return fclose(f) == 0 && ok;
+}
+
 /* ---- live listening -------------------------------------------------------------- */
 
 static void live_listen(void)
@@ -66,11 +74,10 @@ static void live_listen(void)
         if (k == 'w' || k == 'W') {
             char name[80], abs[600];
             ui_timestamp_name("morse_decoded", "txt", name, sizeof name);
-            FILE *f = fopen(name, "wb");
-            if (f && fwrite(d->text, 1, d->text_len, f) == d->text_len && fputc('\n', f) != EOF && fclose(f) == 0) {
+            if (save_text(name, d)) {
                 ui_abs_path(name, abs, sizeof abs);
                 snprintf(note, sizeof note, "Text saved to %.150s", abs);
-            } else { snprintf(note, sizeof note, "Could not write %s", name); if (f) fclose(f); }
+            } else { snprintf(note, sizeof note, "Could not write %s", name); }
             note_until = mw_now_seconds() + 6;
         }
         if ((k == 'r' || k == 'R') && cap) {
@@ -152,12 +159,10 @@ static void show_result(const char *title, const mw_decoder_t *d, double hz, dou
     if (k == 's' || k == 'S') {
         char name[80], abs[600];
         ui_timestamp_name("morse_decoded", "txt", name, sizeof name);
-        FILE *f = fopen(name, "wb");
-        if (f && fwrite(d->text, 1, d->text_len, f) == d->text_len && fputc('\n', f) != EOF && fclose(f) == 0) {
+        if (save_text(name, d)) {
             ui_abs_path(name, abs, sizeof abs);
             ui_message(title, "Text saved to:\n%s", abs);
         } else {
-            if (f) fclose(f);
             ui_message(title, "Could not write '%s'.", name);
         }
     }
