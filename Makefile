@@ -76,6 +76,7 @@ check: morsewave$(EXE) $(OBJDIR)/test_morse$(EXE) $(OBJDIR)/test_asm$(EXE)
 	./$(OBJDIR)/test_asm$(EXE)
 	./$(OBJDIR)/test_morse$(EXE)
 	./morsewave$(EXE) --help
+	sh tests/test_cli.sh ./morsewave$(EXE)
 
 clean:
 	rm -rf build morsewave morsewave.exe

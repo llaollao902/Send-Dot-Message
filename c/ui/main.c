@@ -53,7 +53,7 @@ static void usage(FILE *out)
     fprintf(out,
         "MorseWave %s - Morse code over sound (C + 32-bit x86 assembly)\n\n"
         "  morsewave                        start the interactive menu\n"
-        "  morsewave encode (--text \"MSG\" | --file FILE.txt) -o OUT.wav [--wpm N] [--tone HZ] [--volume V]\n"
+        "  morsewave encode (--text \"MSG\" | --file FILE.txt) -o OUT.wav [--wpm N] [--tone HZ] [--volume V] [--rate HZ]\n"
         "  morsewave decode IN.wav [--tone HZ] [--sensitivity 1-9] [-o OUT.txt]\n"
         "  morsewave devices                list audio devices\n"
         "  morsewave --help | --version\n", MW_VERSION_STRING);
@@ -90,7 +90,10 @@ static int cmd_encode(int argc, char **argv)
             return 2;
         }
     }
-    if ((!text && !file) || !out) { usage(stderr); return 2; }
+    if (!out || (!text && !file) || (text && file)) {
+        usage(stderr);
+        return 2;
+    }
 
     char *loaded = NULL;
     if (file) {
@@ -128,14 +131,19 @@ static int cmd_decode(int argc, char **argv)
     if (argc < 3) { usage(stderr); return 2; }
     const char *in = argv[2], *out = NULL;
     double tone = 0;
-    int sens = 5;
+    mw_dec_cfg_t dc;
+    mw_dec_cfg_default(&dc);
 
     for (int i = 3; i < argc; i++) {
         int more = i + 1 < argc;
         if (!strcmp(argv[i], "--tone") && more) {
             if (!parse_num(argv[++i], &tone) || tone <= 0.0) { fprintf(stderr, "Invalid --tone value.\n"); return 2; }
         } else if (!strcmp(argv[i], "--sensitivity") && more) {
-            if (!parse_int(argv[++i], &sens)) { fprintf(stderr, "Invalid --sensitivity value.\n"); return 2; }
+            if (!parse_int(argv[++i], &dc.sensitivity) ||
+                dc.sensitivity < 1 || dc.sensitivity > 9) {
+                fprintf(stderr, "Invalid --sensitivity value.\n");
+                return 2;
+            }
         } else if ((!strcmp(argv[i], "-o") || !strcmp(argv[i], "--out")) && more) {
             out = argv[++i];
         } else {
@@ -152,24 +160,38 @@ static int cmd_decode(int argc, char **argv)
     if (tone <= 0) tone = mw_detect_tone_hz(x, n, rate);
     if (tone <= 0) { fprintf(stderr, "No signal found in %s.\n", in); free(x); return 1; }
 
-    mw_dec_cfg_t dc;
-    mw_dec_cfg_default(&dc);
-    dc.rate = rate; dc.tone_hz = tone; dc.sensitivity = sens;
+    dc.rate = rate;
+    dc.tone_hz = tone;
     char *text = NULL; mw_decoder_t *d = NULL;
     rc = mw_decode_samples(x, n, &dc, &text, &d);
     if (rc != MW_OK) { fprintf(stderr, "Cannot decode: %s\n", mw_strerror(rc)); free(x); return 1; }
+
+    if (d->beeps == 0) {
+        fprintf(stderr, "No beeps detected at %.0f Hz in %s.\n", tone, in);
+        mw_decoder_free(d);
+        free(text);
+        free(x);
+        return 1;
+    }
 
     printf("%s\n", text);
     fprintf(stderr, "[%.0f Hz, %.1f WPM, %u beeps, %u letters, %u words]\n", tone, d->wpm, d->beeps, d->letters, d->words);
 
     if (out) {
         FILE *f = fopen(out, "wb");
-        if (!f || fprintf(f, "%s\n", text) < 0 || fclose(f) != 0) { fprintf(stderr, "Cannot write %s\n", out); rc = MW_ERR_IO; }
+        if (!f) {
+            rc = MW_ERR_IO;
+        } else {
+            if (fprintf(f, "%s\n", text) < 0) rc = MW_ERR_IO;
+            if (fclose(f) != 0) rc = MW_ERR_IO;
+        }
+        if (rc != MW_OK) fprintf(stderr, "Cannot write %s\n", out);
     }
 
-    int beeps = (int)d->beeps;
-    mw_decoder_free(d); free(text); free(x);
-    return rc == MW_OK && beeps > 0 ? 0 : 1;
+    mw_decoder_free(d);
+    free(text);
+    free(x);
+    return rc == MW_OK ? 0 : 1;
 }
 
 /* ---------------------------------------------------------------------------
